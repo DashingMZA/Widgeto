@@ -98,9 +98,10 @@ export function MusicWidget() {
   return (
     <div className="relative flex h-full flex-col p-[18px]">
       <div
-        className="pointer-events-none absolute -top-20 -left-20 size-60 opacity-50"
+        className="pointer-events-none absolute -top-20 -left-20 size-60 opacity-50 fx:hidden"
         style={{ background: "radial-gradient(closest-side, #7b4dff, transparent)" }}
       />
+      <div className="glow absolute -top-10 -left-10 hidden size-40 rounded-full bg-[#7b4dff] opacity-50 blur-3xl fx:block" />
       <div className="relative flex items-start justify-between">
         <Cover size={64} radius={14} className={playing ? "" : "opacity-70"} />
         <Equalizer playing={playing} color="#a78bff" />

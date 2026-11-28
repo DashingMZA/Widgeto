@@ -62,7 +62,8 @@ export function IslandSection() {
 
   return (
     <section id="island" className="relative overflow-hidden py-28 sm:py-36">
-      <div className="pointer-events-none absolute top-1/4 left-1/2 h-[800px] w-[1200px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(255,77,216,0.08),transparent)]" />
+      <div className="pointer-events-none absolute top-1/4 left-1/2 h-[800px] w-[1200px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(255,77,216,0.08),transparent)] fx:hidden" />
+      <div className="glow absolute top-1/3 left-1/2 hidden h-[500px] w-[900px] -translate-x-1/2 rounded-full bg-[#ff4dd8] opacity-[0.07] blur-[140px] fx:block" />
       <div className="relative mx-auto max-w-6xl px-5">
         <SectionHead
           center

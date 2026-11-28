@@ -56,11 +56,81 @@ const TALL: Screen = (() => {
   };
 })();
 
+/** The desktop wallpaper's three colour fields: box in fractions of the wallpaper, then colour, opacity, blur in px. */
+const BLOBS = [
+  { x: -0.25, y: -1 / 3, w: 0.8, h: 1.2, color: "#5b3df5", alpha: 0.6, blur: 120 },
+  { x: 0.55, y: 0.4, w: 0.7, h: 1.1, color: "#ff4dd8", alpha: 0.35, blur: 140 },
+  { x: 1 / 3, y: 0.25, w: 1 / 3, h: 0.5, color: "#2dd4bf", alpha: 0.15, blur: 110 },
+];
+
+/**
+ * Paints the blurred wallpaper once, at half resolution (a 120 px blur has no
+ * detail to lose), instead of keeping live blur filters under widgets that
+ * repaint every second. Returns false where canvas filters are unsupported.
+ */
+function paintWallpaper(canvas: HTMLCanvasElement, width: number, height: number) {
+  const S = 0.5;
+  const w = Math.max(1, Math.round(width * S));
+  const h = Math.max(1, Math.round(height * S));
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx || typeof ctx.filter !== "string") return false;
+  ctx.fillStyle = "#0e0a22";
+  ctx.fillRect(0, 0, w, h);
+  for (const b of BLOBS) {
+    ctx.filter = `blur(${b.blur * S}px)`;
+    ctx.globalAlpha = b.alpha;
+    ctx.fillStyle = b.color;
+    ctx.beginPath();
+    ctx.ellipse((b.x + b.w / 2) * w, (b.y + b.h / 2) * h, (b.w / 2) * w, (b.h / 2) * h, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.filter = "none";
+  ctx.globalAlpha = 1;
+  return true;
+}
+
+const fxQuery = "(pointer: fine) and (min-width: 1024px)";
+
 export function Wallpaper({ className = "" }: { className?: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [painted, setPainted] = useState(false);
+
+  useEffect(() => {
+    const el = host.current;
+    const cv = canvas.current;
+    if (!el || !cv) return;
+    const mq = window.matchMedia(fxQuery);
+    let size = "";
+    // layout size, which the scaled stages leave untouched, so this only repaints on a real resize
+    const paint = () => {
+      if (!mq.matches) return setPainted(false);
+      const next = `${el.offsetWidth}x${el.offsetHeight}`;
+      if (next === size) return;
+      size = next;
+      setPainted(paintWallpaper(cv, el.offsetWidth, el.offsetHeight));
+    };
+    paint();
+    const ro = new ResizeObserver(paint);
+    ro.observe(el);
+    const onMq = () => {
+      size = "";
+      paint();
+    };
+    mq.addEventListener("change", onMq);
+    return () => {
+      ro.disconnect();
+      mq.removeEventListener("change", onMq);
+    };
+  }, []);
+
   return (
-    <div className={`absolute inset-0 overflow-hidden ${className}`} aria-hidden>
+    <div ref={host} className={`absolute inset-0 isolate overflow-hidden ${className}`} aria-hidden>
       <div className="wallpaper absolute inset-0" />
-      <div className="grain absolute inset-0" />
+      <canvas ref={canvas} className={painted ? "absolute inset-0 h-full w-full" : "hidden"} />
+      <div className={painted ? "grain grain-fx absolute inset-0" : "grain absolute inset-0"} />
     </div>
   );
 }

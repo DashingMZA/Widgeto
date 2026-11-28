@@ -78,8 +78,12 @@ export function WidgetsSection() {
                   className="card group relative overflow-hidden p-6"
                 >
                   <div
-                    className="pointer-events-none absolute -top-40 left-1/2 size-96 -translate-x-1/2 opacity-[0.16] transition-opacity duration-700 group-hover:opacity-35"
+                    className="pointer-events-none absolute -top-40 left-1/2 size-96 -translate-x-1/2 opacity-[0.16] transition-opacity duration-700 group-hover:opacity-35 fx:hidden"
                     style={{ background: `radial-gradient(closest-side, ${w.accent}, transparent)` }}
+                  />
+                  <div
+                    className="glow absolute -top-24 left-1/2 hidden size-64 -translate-x-1/2 rounded-full opacity-[0.13] blur-3xl transition-opacity duration-700 group-hover:opacity-30 fx:block"
+                    style={{ background: w.accent }}
                   />
                   <Live className="relative flex justify-center py-4" margin="100px">
                     <div className="transition-transform duration-500 ease-out group-hover:-translate-y-1 group-hover:scale-[1.02]">

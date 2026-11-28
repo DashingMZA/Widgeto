@@ -18,7 +18,8 @@ export function Hero() {
     <section id="top" className="relative overflow-hidden pt-28 pb-20 sm:pt-44 sm:pb-24">
       {/* backdrop */}
       <div className="grid-bg pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_50%_20%,black_20%,transparent_70%)]" />
-      <div className="pointer-events-none absolute top-[-360px] left-1/2 h-[900px] w-[1400px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(107,77,255,0.28),rgba(107,77,255,0.1)_55%,transparent)]" />
+      <div className="pointer-events-none absolute top-[-360px] left-1/2 h-[900px] w-[1400px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(107,77,255,0.28),rgba(107,77,255,0.1)_55%,transparent)] fx:hidden" />
+      <div className="glow absolute top-[-280px] left-1/2 hidden h-[640px] w-[1100px] -translate-x-1/2 rounded-full bg-[#6b4dff] opacity-25 blur-[140px] fx:block" />
 
       <div className="relative mx-auto max-w-6xl px-5 text-center">
         <motion.a
@@ -90,10 +91,11 @@ export function Hero() {
           transition={{ duration: 1.2, delay: 0.35, ease }}
           className="relative will-change-transform"
         >
-          <motion.div
-            style={{ opacity: glow }}
-            className="pointer-events-none absolute -inset-x-16 -top-20 bottom-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_20%,rgba(124,92,255,0.45),rgba(255,77,216,0.12)_60%,transparent_85%)]"
-          />
+          <motion.div style={{ opacity: glow }} className="pointer-events-none absolute inset-0">
+            {/* fades out inside its own box, so no edge shows */}
+            <div className="absolute -inset-x-16 -top-40 bottom-1/4 bg-[radial-gradient(closest-side,rgba(124,92,255,0.42),rgba(255,77,216,0.12)_65%,transparent)] fx:hidden" />
+            <div className="glow absolute -inset-x-10 -top-10 bottom-0 hidden rounded-[60px] bg-gradient-to-b from-[#7c5cff]/50 via-[#ff4dd8]/20 to-transparent blur-3xl fx:block" />
+          </motion.div>
           <DesktopMock />
         </motion.div>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13px] text-ink-400">

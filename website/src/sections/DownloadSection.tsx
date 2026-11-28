@@ -29,8 +29,10 @@ export function DownloadSection() {
     <section id="download" className="relative px-5 pt-4 pb-28 sm:pb-36">
       <Reveal className="relative mx-auto max-w-6xl overflow-hidden rounded-[40px] p-8 ring-1 ring-white/10 sm:p-14">
         <div className="absolute inset-0 bg-[#0e0a22]" />
-        <div className="absolute -top-72 -left-72 size-[900px] bg-[radial-gradient(closest-side,rgba(91,61,245,0.5),rgba(91,61,245,0.16)_50%,transparent)]" />
-        <div className="absolute -right-72 -bottom-96 size-[900px] bg-[radial-gradient(closest-side,rgba(255,77,216,0.3),rgba(255,77,216,0.1)_50%,transparent)]" />
+        <div className="absolute -top-72 -left-72 size-[900px] bg-[radial-gradient(closest-side,rgba(91,61,245,0.5),rgba(91,61,245,0.16)_50%,transparent)] fx:hidden" />
+        <div className="absolute -right-72 -bottom-96 size-[900px] bg-[radial-gradient(closest-side,rgba(255,77,216,0.3),rgba(255,77,216,0.1)_50%,transparent)] fx:hidden" />
+        <div className="glow absolute -top-40 -left-40 hidden size-[520px] rounded-full bg-[#5b3df5] opacity-50 blur-[120px] fx:block" />
+        <div className="glow absolute -right-40 -bottom-56 hidden size-[520px] rounded-full bg-[#ff4dd8] opacity-30 blur-[130px] fx:block" />
 
         <div className="pointer-events-none absolute top-10 right-10 hidden rotate-6 lg:block">
           <Widget kind="pet" size={170} />
