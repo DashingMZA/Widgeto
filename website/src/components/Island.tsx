@@ -28,6 +28,7 @@ import {
 import clsx from "clsx";
 import { GROW, SETTLE } from "../lib/spring";
 import { pad, useDrift, useNow } from "../lib/hooks";
+import { useInterval } from "../lib/live";
 import { Cover, Equalizer } from "../widgets/ui";
 
 /* ------------------------------------------------------------- the model -- */
@@ -107,11 +108,10 @@ export function useIsland(initial: Partial<IslandState> = {}) {
   }, []);
 
   // the focus timer counts down while it runs
-  useEffect(() => {
-    if (!s.focusRunning) return;
-    const t = setInterval(() => setS((x) => ({ ...x, focusLeft: x.focusLeft > 0 ? x.focusLeft - 1 : 25 * 60 })), 1000);
-    return () => clearInterval(t);
-  }, [s.focusRunning]);
+  useInterval(
+    () => setS((x) => ({ ...x, focusLeft: x.focusLeft > 0 ? x.focusLeft - 1 : 25 * 60 })),
+    s.focusRunning ? 1000 : null,
+  );
 
   useEffect(() => () => {
     clearTimeout(toastT.current);
@@ -160,25 +160,39 @@ export function Island({ api, interactive = true }: { api: IslandApi; interactiv
     return () => node.removeEventListener("wheel", on);
   }, []);
 
+  // without a mouse there is no hover: a tap opens the panel, a tap anywhere else closes it
+  useEffect(() => {
+    if (!interactive || !s.expanded) return;
+    const on = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      if (!el.current?.contains(e.target as Node)) set({ expanded: false });
+    };
+    document.addEventListener("pointerdown", on);
+    return () => document.removeEventListener("pointerdown", on);
+  }, [interactive, s.expanded, set]);
+
   return (
     <div
       ref={el}
       data-lenis-prevent={interactive && !s.expanded ? "" : undefined}
-      className="island-shape relative"
+      className={clsx("island-shape relative", interactive && !s.expanded && "cursor-pointer")}
       style={{
         width: shape.w,
         height: shape.h,
         borderRadius: shape.r,
         transition: `width ${transition}, height ${transition}, border-radius ${transition}`,
       }}
-      onMouseEnter={() => {
-        if (!interactive) return;
+      onPointerEnter={(e) => {
+        if (!interactive || e.pointerType !== "mouse") return;
         clearTimeout(leaveT.current);
         set({ expanded: true });
       }}
-      onMouseLeave={() => {
-        if (!interactive) return;
+      onPointerLeave={(e) => {
+        if (!interactive || e.pointerType !== "mouse") return;
         leaveT.current = setTimeout(() => set({ expanded: false }), 220);
+      }}
+      onClick={() => {
+        if (interactive && !s.expanded) set({ expanded: true });
       }}
     >
       <AnimatePresence initial={false}>
@@ -186,9 +200,9 @@ export function Island({ api, interactive = true }: { api: IslandApi; interactiv
           key={mode === "toast" ? `toast-${s.toast}` : mode}
           className="absolute top-0 left-1/2"
           style={{ width: base.w + (mode === "expanded" || mode === "toast" ? 0 : dots * DOT), height: base.h, x: "-50%" }}
-          initial={{ opacity: 0, filter: "blur(6px)", scale: 0.94 }}
-          animate={{ opacity: 1, filter: "blur(0px)", scale: 1, transition: { delay: 0.07, duration: 0.28 } }}
-          exit={{ opacity: 0, filter: "blur(6px)", scale: 0.96, transition: { duration: 0.12 } }}
+          initial={{ opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1, transition: { delay: 0.07, duration: 0.26 } }}
+          exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
         >
           {mode === "idle" && <IdleView s={s} />}
           {mode === "media" && <MediaView s={s} />}
@@ -428,11 +442,7 @@ function ExpandedView({ api }: { api: IslandApi }) {
 function MusicTab({ api }: { api: IslandApi }) {
   const { s, set } = api;
   const [t, setT] = useState(88);
-  useEffect(() => {
-    if (!s.playing) return;
-    const id = setInterval(() => setT((x) => (x + 1) % 241), 1000);
-    return () => clearInterval(id);
-  }, [s.playing]);
+  useInterval(() => setT((x) => (x + 1) % 241), s.playing ? 1000 : null);
   const VolIcon = s.muted ? VolumeX : s.level < 50 ? Volume1 : Volume2;
   return (
     <div className="flex h-full flex-col justify-between">

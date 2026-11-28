@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Play, Pause, RotateCcw } from "lucide-react";
 import clsx from "clsx";
 import { pad, useNow } from "../lib/hooks";
+import { useInterval } from "../lib/live";
 import { Pad, TickMeter } from "./ui";
 
 /* ------------------------------------------------------------------ clock -- */
@@ -173,11 +174,7 @@ export function PomodoroWidget({ autostart = false }: { autostart?: boolean }) {
   const [left, setLeft] = useState<number>(MODES.Focus);
   const [running, setRunning] = useState(autostart);
 
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setLeft((l) => (l > 0 ? l - 1 : 0)), 1000);
-    return () => clearInterval(t);
-  }, [running]);
+  useInterval(() => setLeft((l) => (l > 0 ? l - 1 : 0)), running ? 1000 : null);
 
   useEffect(() => {
     if (left === 0) setRunning(false);

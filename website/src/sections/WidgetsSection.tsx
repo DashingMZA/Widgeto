@@ -4,6 +4,7 @@ import { Cpu, Globe2, HardDrive, LayoutGrid } from "lucide-react";
 import clsx from "clsx";
 import { SectionHead } from "../components/Reveal";
 import { Widget, WIDGETS, type WidgetInfo } from "../widgets";
+import { Live } from "../lib/live";
 
 const FILTERS = [
   { id: "all", label: "All", icon: LayoutGrid },
@@ -77,14 +78,14 @@ export function WidgetsSection() {
                   className="card group relative overflow-hidden p-6"
                 >
                   <div
-                    className="pointer-events-none absolute -top-24 left-1/2 size-64 -translate-x-1/2 rounded-full opacity-[0.13] blur-3xl transition-opacity duration-700 group-hover:opacity-30"
-                    style={{ background: w.accent }}
+                    className="pointer-events-none absolute -top-40 left-1/2 size-96 -translate-x-1/2 opacity-[0.16] transition-opacity duration-700 group-hover:opacity-35"
+                    style={{ background: `radial-gradient(closest-side, ${w.accent}, transparent)` }}
                   />
-                  <div className="relative flex justify-center py-4">
+                  <Live className="relative flex justify-center py-4" margin="100px">
                     <div className="transition-transform duration-500 ease-out group-hover:-translate-y-1 group-hover:scale-[1.02]">
                       <Widget kind={w.kind} />
                     </div>
-                  </div>
+                  </Live>
                   <div className="relative mt-4">
                     <div className="flex items-center justify-between gap-3">
                       <h3 className="text-[17px] font-semibold tracking-tight">{w.name}</h3>

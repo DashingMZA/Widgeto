@@ -11,11 +11,12 @@ import { FeaturesSection } from "./sections/FeaturesSection";
 import { InsideSection } from "./sections/InsideSection";
 import { DownloadSection } from "./sections/DownloadSection";
 import { setLenis } from "./lib/scroll";
+import { Live } from "./lib/live";
 
 export default function App() {
-  // buttery scrolling, unless the visitor asked for less motion
+  // buttery wheel scrolling, unless the visitor asked for less motion; touch screens keep their native scroll
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce), (pointer: coarse)").matches) return;
     const lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 1 });
     setLenis(lenis);
     let raf = 0;
@@ -35,14 +36,28 @@ export default function App() {
     <>
       <Nav />
       <main>
-        <Hero />
-        <Strip />
-        <WidgetsSection />
-        <IslandSection />
-        <ArrangeSection />
-        <FeaturesSection />
+        <Live margin="0px">
+          <Hero />
+        </Live>
+        <Live>
+          <Strip />
+        </Live>
+        <Live>
+          <WidgetsSection />
+        </Live>
+        <Live>
+          <IslandSection />
+        </Live>
+        <Live>
+          <ArrangeSection />
+        </Live>
+        <Live>
+          <FeaturesSection />
+        </Live>
         <InsideSection />
-        <DownloadSection />
+        <Live>
+          <DownloadSection />
+        </Live>
       </main>
       <Footer />
     </>

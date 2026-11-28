@@ -15,10 +15,10 @@ export function Hero() {
   const glow = useTransform(scrollYProgress, [0, 1], [0.35, 0.8]);
 
   return (
-    <section id="top" className="relative overflow-hidden pt-36 pb-24 sm:pt-44">
+    <section id="top" className="relative overflow-hidden pt-28 pb-20 sm:pt-44 sm:pb-24">
       {/* backdrop */}
       <div className="grid-bg pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_50%_20%,black_20%,transparent_70%)]" />
-      <div className="pointer-events-none absolute top-[-280px] left-1/2 h-[640px] w-[1100px] -translate-x-1/2 rounded-full bg-[#6b4dff] opacity-25 blur-[140px]" />
+      <div className="pointer-events-none absolute top-[-360px] left-1/2 h-[900px] w-[1400px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(107,77,255,0.28),rgba(107,77,255,0.1)_55%,transparent)]" />
 
       <div className="relative mx-auto max-w-6xl px-5 text-center">
         <motion.a
@@ -36,10 +36,10 @@ export function Hero() {
         </motion.a>
 
         <motion.h1
-          initial={{ opacity: 0, y: 24, filter: "blur(10px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1, delay: 0.08, ease }}
-          className="h-display mx-auto mt-7 max-w-4xl text-[52px] sm:text-[84px] lg:text-[100px]"
+          className="h-display mx-auto mt-7 max-w-4xl text-[44px] min-[400px]:text-[52px] sm:text-[84px] lg:text-[100px]"
         >
           Your desktop,
           <br />
@@ -50,7 +50,7 @@ export function Hero() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.2, ease }}
-          className="mx-auto mt-7 max-w-2xl text-[18px] leading-relaxed text-ink-300 sm:text-[20px]"
+          className="mx-auto mt-6 max-w-2xl text-[17px] leading-relaxed text-ink-300 sm:mt-7 sm:text-[20px]"
         >
           Real widgets that live <em className="text-ink-100 not-italic">on</em> your desktop, not inside an app
           window. Twelve of them, a little pet, and a Dynamic Island that grows into whatever is going on.
@@ -81,27 +81,30 @@ export function Hero() {
         </motion.p>
       </div>
 
-      <div className="relative mx-auto mt-20 max-w-[1200px] px-4 [perspective:1600px]">
+      <div className="relative mx-auto mt-14 max-w-[1200px] px-4 [perspective:1600px] sm:mt-20">
         <motion.div
           ref={mock}
           style={{ rotateX, scale, transformOrigin: "50% 0%" }}
           initial={{ opacity: 0, y: 60 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1.2, delay: 0.35, ease }}
-          className="relative"
+          className="relative will-change-transform"
         >
           <motion.div
             style={{ opacity: glow }}
-            className="pointer-events-none absolute -inset-x-10 -top-10 bottom-0 rounded-[60px] bg-gradient-to-b from-[#7c5cff]/50 via-[#ff4dd8]/20 to-transparent blur-3xl"
+            className="pointer-events-none absolute -inset-x-16 -top-20 bottom-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_20%,rgba(124,92,255,0.45),rgba(255,77,216,0.12)_60%,transparent_85%)]"
           />
           <DesktopMock />
         </motion.div>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13px] text-ink-400">
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-1.5 pointer-coarse:hidden">
             <Hand size={14} /> Drag the widgets — they dock at the edges
           </span>
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-1.5 pointer-coarse:hidden">
             <MousePointer2 size={14} /> Hover the island, or scroll on it
+          </span>
+          <span className="hidden items-center gap-1.5 pointer-coarse:flex">
+            <Hand size={14} /> Tap the island to open it, or pat the pet
           </span>
         </div>
       </div>

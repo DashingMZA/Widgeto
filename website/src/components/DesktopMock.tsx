@@ -5,39 +5,62 @@ import { Widget, type Kind } from "../widgets";
 import { Island, useIsland, type IslandApi } from "./Island";
 import { LogoMark } from "./Logo";
 import { pad, useNow } from "../lib/hooks";
+import { useCoarsePointer, useLive } from "../lib/live";
 
-/** The mock is laid out on a fixed 1200 × 675 screen and scaled to fit. */
-const W = 1200;
-const H = 675;
-const BAR = 48;
-const M = 22;
+/** The mock is laid out on a fixed screen and scaled to fit: a wide desktop, or a taller one on phones. */
 const T = 150;
+const GAP = 14;
+const BAR = 48;
+const TOP = 66;
 
-const LAYOUT: { kind: Kind; x: number; y: number }[] = [
-  { kind: "clock", x: M, y: 66 },
-  { kind: "weather", x: M + T + 14, y: 66 },
-  { kind: "system", x: M, y: 66 + T + 14 },
-  { kind: "calendar", x: M + T + 14, y: 66 + T + 14 },
-  { kind: "markets", x: W - M - 2 * T - 14, y: 66 },
-  { kind: "music", x: W - M - T, y: 66 },
-  { kind: "notes", x: W - M - 2 * T - 14, y: 66 + T + 14 },
-  { kind: "pet", x: W - M - T, y: 66 + T + 14 },
-  { kind: "pomodoro", x: W - M - T, y: 66 + 2 * (T + 14) },
-];
+interface Screen {
+  W: number;
+  H: number;
+  M: number;
+  layout: { kind: Kind; x: number; y: number }[];
+}
+
+const at = (M: number, col: number, row: number) => ({ x: M + col * (T + GAP), y: TOP + row * (T + GAP) });
+
+const WIDE: Screen = (() => {
+  const W = 1200;
+  const M = 22;
+  const right = (col: number, row: number) => ({ x: W - M - T - col * (T + GAP), y: TOP + row * (T + GAP) });
+  return {
+    W,
+    H: 675,
+    M,
+    layout: [
+      { kind: "clock", ...at(M, 0, 0) },
+      { kind: "weather", ...at(M, 1, 0) },
+      { kind: "system", ...at(M, 0, 1) },
+      { kind: "calendar", ...at(M, 1, 1) },
+      { kind: "markets", ...right(1, 0) },
+      { kind: "music", ...right(0, 0) },
+      { kind: "notes", ...right(1, 1) },
+      { kind: "pet", ...right(0, 1) },
+      { kind: "pomodoro", ...right(0, 2) },
+    ],
+  };
+})();
+
+const TALL: Screen = (() => {
+  const W = 560;
+  const M = (W - 3 * T - 2 * GAP) / 2;
+  const kinds: Kind[] = ["clock", "weather", "music", "system", "calendar", "pet", "markets", "notes", "pomodoro"];
+  return {
+    W,
+    H: TOP + 3 * (T + GAP) - GAP + 28 + BAR,
+    M,
+    layout: kinds.map((kind, i) => ({ kind, ...at(M, i % 3, Math.floor(i / 3)) })),
+  };
+})();
 
 export function Wallpaper({ className = "" }: { className?: string }) {
   return (
     <div className={`absolute inset-0 overflow-hidden ${className}`} aria-hidden>
-      <div className="absolute inset-0 bg-[#0e0a22]" />
-      <div className="absolute -top-1/3 -left-1/4 h-[120%] w-[80%] rounded-full bg-[#5b3df5] opacity-60 blur-[120px]" />
-      <div className="absolute -right-1/4 -bottom-1/2 h-[110%] w-[70%] rounded-full bg-[#ff4dd8] opacity-35 blur-[140px]" />
-      <div className="absolute top-1/4 left-1/3 h-1/2 w-1/3 rounded-full bg-[#2dd4bf] opacity-15 blur-[110px]" />
-      <svg className="absolute inset-0 h-full w-full opacity-[0.18] mix-blend-overlay">
-        <filter id="grain">
-          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" />
-        </filter>
-        <rect width="100%" height="100%" filter="url(#grain)" />
-      </svg>
+      <div className="wallpaper absolute inset-0" />
+      <div className="grain absolute inset-0" />
     </div>
   );
 }
@@ -46,7 +69,7 @@ function Taskbar() {
   const now = useNow(10_000);
   return (
     <div
-      className="absolute inset-x-0 bottom-0 flex items-center justify-center border-t border-white/10 bg-black/45 backdrop-blur-2xl"
+      className="absolute inset-x-0 bottom-0 flex items-center justify-center border-t border-white/10 bg-[#0c0a1a]/80"
       style={{ height: BAR }}
     >
       <div className="flex items-center gap-1.5">
@@ -79,17 +102,22 @@ function DraggableTile({
   kind,
   x,
   y,
+  screen,
   stage,
   z,
+  draggable,
   onLift,
 }: {
   kind: Kind;
   x: number;
   y: number;
+  screen: Screen;
   stage: RefObject<HTMLDivElement | null>;
   z: number;
+  draggable: boolean;
   onLift: () => void;
 }) {
+  const { W, H, M } = screen;
   const dx = useMotionValue(0);
   const dy = useMotionValue(0);
   const [dragging, setDragging] = useState(false);
@@ -101,7 +129,7 @@ function DraggableTile({
     const SNAP = 44;
     if (fx < M + SNAP) fx = M;
     if (fx > W - M - T - SNAP) fx = W - M - T;
-    if (fy < 66 + SNAP) fy = 66;
+    if (fy < TOP + SNAP) fy = TOP;
     if (fy > H - BAR - M - T - SNAP) fy = H - BAR - M - T;
     const spring = { type: "spring", stiffness: 520, damping: 34 } as const;
     animate(dx, fx - x, spring);
@@ -110,9 +138,9 @@ function DraggableTile({
 
   return (
     <motion.div
-      className="absolute cursor-grab active:cursor-grabbing"
+      className={draggable ? "absolute cursor-grab active:cursor-grabbing" : "absolute"}
       style={{ left: x, top: y, x: dx, y: dy, zIndex: z }}
-      drag
+      drag={draggable}
       dragConstraints={stage}
       dragElastic={0.04}
       dragMomentum={false}
@@ -168,44 +196,41 @@ function useAutoplay(api: IslandApi, enabled: boolean) {
 export function DesktopMock({ children }: { children?: ReactNode }) {
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  const [order, setOrder] = useState<Kind[]>(LAYOUT.map((l) => l.kind));
+  const [width, setWidth] = useState(WIDE.W);
+  const screen = width < 640 ? TALL : WIDE;
+  const scale = width / screen.W;
+  const [order, setOrder] = useState<Kind[]>(WIDE.layout.map((l) => l.kind));
   const api = useIsland({ base: "media" });
-  const [visible, setVisible] = useState(true);
-  useAutoplay(api, visible);
+  const live = useLive();
+  // on touch screens a drag would fight the page scroll, so tiles stay put there
+  const draggable = !useCoarsePointer();
+  useAutoplay(api, live);
 
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setScale(e.contentRect.width / W));
+    setWidth(el.clientWidth);
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  useEffect(() => {
-    const el = host.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting));
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  const small = scale < 0.62;
-
   return (
-    <div ref={host} className="relative w-full" style={{ height: H * scale }}>
+    <div ref={host} className="relative w-full" style={{ height: screen.H * scale }}>
       <MotionConfig transformPagePoint={(p) => ({ x: p.x / scale, y: p.y / scale })}>
         <div
           ref={stage}
           className="absolute top-0 left-0 overflow-hidden rounded-[22px] ring-1 ring-white/12"
-          style={{ width: W, height: H, transform: `scale(${scale})`, transformOrigin: "0 0" }}
+          style={{ width: screen.W, height: screen.H, transform: `scale(${scale})`, transformOrigin: "0 0" }}
         >
           <Wallpaper />
-          {LAYOUT.filter((l) => !small || ["clock", "weather", "system", "calendar", "music", "pet", "markets", "notes"].includes(l.kind)).map((l) => (
+          {screen.layout.map((l) => (
             <DraggableTile
-              key={l.kind}
+              key={`${screen.W}-${l.kind}`}
               {...l}
+              screen={screen}
               stage={stage}
+              draggable={draggable}
               z={10 + order.indexOf(l.kind)}
               onLift={() => setOrder((o) => [...o.filter((k) => k !== l.kind), l.kind])}
             />

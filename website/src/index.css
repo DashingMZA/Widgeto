@@ -44,6 +44,15 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* sections scrolled out of view stop animating */
+[data-paused] *,
+[data-paused] *::before,
+[data-paused] *::after {
+  animation-play-state: paused !important;
 }
 
 ::selection {
@@ -180,6 +189,21 @@ html.lenis body {
 @keyframes eq {
   0%, 100% { transform: scaleY(0.3); }
   50% { transform: scaleY(1); }
+}
+
+/* -------------------------------------------------------- wallpaper -- */
+/* soft colour fields drawn with gradients: as soft as a big blur(), at a fraction of the cost */
+.wallpaper {
+  background:
+    radial-gradient(ellipse 48% 62% at 14% 26%, rgba(91, 61, 245, 0.62), rgba(91, 61, 245, 0.22) 45%, transparent 75%),
+    radial-gradient(ellipse 46% 60% at 92% 100%, rgba(255, 77, 216, 0.42), rgba(255, 77, 216, 0.14) 45%, transparent 75%),
+    radial-gradient(ellipse 26% 30% at 50% 50%, rgba(45, 212, 191, 0.14), transparent 70%),
+    #0e0a22;
+}
+.grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  opacity: 0.07;
 }
 
 /* --------------------------------------------------------- marquee -- */

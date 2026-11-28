@@ -62,7 +62,7 @@ export function IslandSection() {
 
   return (
     <section id="island" className="relative overflow-hidden py-28 sm:py-36">
-      <div className="pointer-events-none absolute top-1/3 left-1/2 h-[500px] w-[900px] -translate-x-1/2 rounded-full bg-[#ff4dd8] opacity-[0.07] blur-[140px]" />
+      <div className="pointer-events-none absolute top-1/4 left-1/2 h-[800px] w-[1200px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(255,77,216,0.08),transparent)]" />
       <div className="relative mx-auto max-w-6xl px-5">
         <SectionHead
           center
@@ -76,7 +76,7 @@ export function IslandSection() {
           }
         >
           It sits at the top of your main display, and every shape change is driven by real spring physics. This one
-          is the real thing, more or less — try it.
+          is the real thing, more or less — hover or tap it.
         </SectionHead>
 
         <Reveal delay={0.1} className="mt-14">
@@ -84,7 +84,7 @@ export function IslandSection() {
             <Wallpaper />
             <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/50 to-transparent" />
             <div className="relative flex h-[340px] justify-center pt-4 sm:h-[380px]">
-              <div className="origin-top scale-[0.72] sm:scale-100">
+              <div className="origin-top scale-[0.66] min-[400px]:scale-[0.72] sm:scale-100">
                 <Island api={api} />
               </div>
             </div>
@@ -122,14 +122,14 @@ export function IslandSection() {
           </div>
         </Reveal>
 
-        <div className="mt-12 grid gap-px overflow-hidden rounded-[28px] bg-white/[0.07] ring-1 ring-white/[0.07] sm:grid-cols-2 lg:grid-cols-3">
-          {STATES.map(([t, d], i) => (
-            <Reveal key={t} delay={i * 0.05} className="bg-ink-950 p-7">
+        <Reveal className="mt-12 grid gap-px overflow-hidden rounded-[28px] bg-white/[0.07] ring-1 ring-white/[0.07] sm:grid-cols-2 lg:grid-cols-3">
+          {STATES.map(([t, d]) => (
+            <div key={t} className="bg-ink-950 p-6 sm:p-7">
               <h3 className="text-[16px] font-semibold">{t}</h3>
               <p className="mt-2 text-[14.5px] leading-relaxed text-ink-300">{d}</p>
-            </Reveal>
+            </div>
           ))}
-        </div>
+        </Reveal>
 
         <p className="mt-6 text-center text-[13.5px] text-ink-400">
           A small native watcher makes everything except the island click-through, and tucks it away while a full-screen

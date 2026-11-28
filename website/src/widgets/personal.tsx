@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { Cover, Equalizer, Pad } from "./ui";
+import { useInterval } from "../lib/live";
 
 /* ------------------------------------------------------------------ tasks -- */
 
@@ -92,17 +93,13 @@ export function MusicWidget() {
   const [playing, setPlaying] = useState(true);
   const [t, setT] = useState(88);
   const total = 241;
-  useEffect(() => {
-    if (!playing) return;
-    const id = setInterval(() => setT((x) => (x + 1) % total), 1000);
-    return () => clearInterval(id);
-  }, [playing]);
+  useInterval(() => setT((x) => (x + 1) % total), playing ? 1000 : null);
 
   return (
     <div className="relative flex h-full flex-col p-[18px]">
       <div
-        className="pointer-events-none absolute -top-10 -left-10 size-40 rounded-full opacity-50 blur-3xl"
-        style={{ background: "#7b4dff" }}
+        className="pointer-events-none absolute -top-20 -left-20 size-60 opacity-50"
+        style={{ background: "radial-gradient(closest-side, #7b4dff, transparent)" }}
       />
       <div className="relative flex items-start justify-between">
         <Cover size={64} radius={14} className={playing ? "" : "opacity-70"} />
@@ -178,13 +175,10 @@ export function PetWidget() {
   const host = useRef<HTMLDivElement>(null);
   const id = useRef(0);
 
-  useEffect(() => {
-    const t = setInterval(() => {
-      setBlink(true);
-      setTimeout(() => setBlink(false), 140);
-    }, 3600);
-    return () => clearInterval(t);
-  }, []);
+  useInterval(() => {
+    setBlink(true);
+    setTimeout(() => setBlink(false), 140);
+  }, 3600);
 
   useEffect(() => {
     if (!recent) return;

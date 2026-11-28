@@ -21,7 +21,7 @@ export function Strip() {
   const row = [...ITEMS, ...ITEMS];
   return (
     <div className="relative overflow-hidden border-y border-white/[0.06] bg-white/[0.015] py-5 [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)]">
-      <div className="flex w-max gap-10" style={{ animation: "marquee 48s linear infinite" }}>
+      <div className="flex w-max gap-10 will-change-transform" style={{ animation: "marquee 48s linear infinite" }}>
         {row.map((t, i) => (
           <span key={i} className="flex items-center gap-10 text-[15px] font-medium whitespace-nowrap text-ink-300">
             {t}

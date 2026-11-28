@@ -16,10 +16,10 @@ export function Reveal({
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y, filter: "blur(8px)" }}
-      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.8, delay, ease: [0.16, 1, 0.3, 1] }}
+      initial={{ opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "0px 0px -60px 0px" }}
+      transition={{ duration: 0.7, delay, ease: [0.16, 1, 0.3, 1] }}
     >
       {children}
     </motion.div>
@@ -41,7 +41,7 @@ export function SectionHead({
   return (
     <Reveal className={center ? "mx-auto max-w-3xl text-center" : "max-w-2xl"}>
       <span className="eyebrow">{eyebrow}</span>
-      <h2 className="h-display mt-5 text-[40px] sm:text-[56px]">{title}</h2>
+      <h2 className="h-display mt-5 text-[36px] min-[400px]:text-[40px] sm:text-[56px]">{title}</h2>
       {children && <p className="mt-5 text-[17px] leading-relaxed text-ink-300 sm:text-[18px]">{children}</p>}
     </Reveal>
   );

@@ -33,9 +33,9 @@ export function Nav() {
     >
       <nav
         className={clsx(
-          "flex w-full max-w-6xl items-center gap-6 rounded-full px-3 py-2 pl-4 transition-all duration-500",
+          "flex w-full max-w-6xl items-center gap-6 rounded-full px-3 py-2 pl-4 transition-[background-color,box-shadow] duration-500",
           scrolled
-            ? "bg-ink-900/70 shadow-[0_10px_40px_-12px_rgba(0,0,0,0.8),inset_0_0_0_1px_rgba(255,255,255,0.08)] backdrop-blur-xl"
+            ? "bg-ink-900/85 shadow-[0_10px_40px_-12px_rgba(0,0,0,0.8),inset_0_0_0_1px_rgba(255,255,255,0.08)] backdrop-blur-md"
             : "bg-transparent",
         )}
       >

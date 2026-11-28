@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Live, useInterval } from "../lib/live";
 import { AnimatePresence, motion } from "motion/react";
 import { Bot, Check, Command, Compass, KeyRound, Languages, Moon, PanelTop, RefreshCw, Sparkles, StickyNote, Sun, Users } from "lucide-react";
 import clsx from "clsx";
@@ -23,7 +24,11 @@ function Card({ className, icon, title, text, children, delay = 0 }: {
         <h3 className="text-[16px] font-semibold text-white">{title}</h3>
       </div>
       <p className="mt-2 max-w-md text-[14.5px] leading-relaxed text-ink-300">{text}</p>
-      {children && <div className="mt-6 flex flex-1 items-end">{children}</div>}
+      {children && (
+        <Live className="mt-6 flex flex-1 items-end" margin="100px">
+          {children}
+        </Live>
+      )}
     </Reveal>
   );
 }
@@ -43,10 +48,7 @@ const ANSWER =
 
 function AskDemo() {
   const [n, setN] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setN((x) => (x >= ANSWER.length + 40 ? 0 : x + 1)), 38);
-    return () => clearInterval(t);
-  }, []);
+  useInterval(() => setN((x) => (x >= ANSWER.length + 40 ? 0 : x + 1)), 38);
   const shown = ANSWER.slice(0, Math.min(n, ANSWER.length));
   return (
     <div className="island-shape w-full rounded-[32px] p-4">
@@ -76,10 +78,7 @@ function AskDemo() {
 
 function CaptureDemo() {
   const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    const t = setInterval(() => setSaved((s) => !s), 2400);
-    return () => clearInterval(t);
-  }, []);
+  useInterval(() => setSaved((s) => !s), 2400);
   return (
     <div className="w-full space-y-3">
       <div className="flex items-center gap-1.5">
@@ -244,10 +243,7 @@ const FA_TIME = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-d
 
 function LanguageDemo() {
   const [fa, setFa] = useState(true);
-  useEffect(() => {
-    const id = setInterval(() => setFa((v) => !v), 3200);
-    return () => clearInterval(id);
-  }, []);
+  useInterval(() => setFa((v) => !v), 3200);
   const now = new Date();
   return (
     <div className="flex w-full flex-wrap items-end justify-between gap-4">
@@ -293,10 +289,7 @@ const TOUR = ["Widgets", "Look", "Island", "Done"];
 
 function TourDemo() {
   const [step, setStep] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setStep((s) => (s + 1) % TOUR.length), 1600);
-    return () => clearInterval(id);
-  }, []);
+  useInterval(() => setStep((s) => (s + 1) % TOUR.length), 1600);
   return (
     <div className="w-full">
       <div className="grid grid-cols-4 gap-1.5">
