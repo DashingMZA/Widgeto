@@ -8,7 +8,9 @@ import {
   Music2,
   Pause,
   Play,
+  Repeat,
   Settings,
+  Shuffle,
   SkipBack,
   SkipForward,
   Terminal,
@@ -89,11 +91,71 @@ export function NotesWidget() {
 
 /* ------------------------------------------------------------------ music -- */
 
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/**
+ * A seek bar like the app's: click or drag anywhere on it. The press is
+ * stopped natively so the desktop mock does not pick the whole tile up.
+ */
+function SeekBar({ value, onSeek, colour }: { value: number; onSeek: (v: number) => void; colour: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<number | null>(null);
+  const shown = drag ?? value;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const at = (x: number) => {
+      const r = el.getBoundingClientRect();
+      return Math.min(1, Math.max(0, (x - r.left) / r.width));
+    };
+    let on = false;
+    const down = (e: PointerEvent) => {
+      e.stopPropagation();
+      on = true;
+      el.setPointerCapture(e.pointerId);
+      setDrag(at(e.clientX));
+    };
+    const move = (e: PointerEvent) => on && setDrag(at(e.clientX));
+    const up = (e: PointerEvent) => {
+      if (!on) return;
+      on = false;
+      setDrag(null);
+      onSeek(at(e.clientX));
+    };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+    };
+  }, [onSeek]);
+
+  return (
+    <div ref={ref} className="group/seek relative flex h-3.5 cursor-pointer touch-none items-center" aria-label="Seek" role="slider" aria-valuenow={Math.round(shown * 100)}>
+      <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/18 transition-[height] duration-100 group-hover/seek:h-[5px]">
+        <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${shown * 100}%`, background: colour }} />
+      </div>
+      <span
+        className="absolute top-1/2 -mt-[5px] -ml-[5px] size-[10px] scale-60 rounded-full shadow transition-transform duration-100 group-hover/seek:scale-110"
+        style={{ left: `${shown * 100}%`, background: colour }}
+      />
+    </div>
+  );
+}
+
 export function MusicWidget() {
   const [playing, setPlaying] = useState(true);
+  const [shuffle, setShuffle] = useState(false);
+  const [repeat, setRepeat] = useState(true);
   const [t, setT] = useState(88);
   const total = 241;
   useInterval(() => setT((x) => (x + 1) % total), playing ? 1000 : null);
+  const tint = "#a78bff";
 
   return (
     <div className="relative flex h-full flex-col p-[18px]">
@@ -102,17 +164,32 @@ export function MusicWidget() {
         style={{ background: "radial-gradient(closest-side, #7b4dff, transparent)" }}
       />
       <div className="glow absolute -top-10 -left-10 hidden size-40 rounded-full bg-[#7b4dff] opacity-50 blur-3xl fx:block" />
-      <div className="relative flex items-start justify-between">
-        <Cover size={64} radius={14} className={playing ? "" : "opacity-70"} />
-        <Equalizer playing={playing} color="#a78bff" />
+      <div className="relative flex items-center gap-3">
+        <Cover size={56} radius={13} className={playing ? "" : "opacity-70"} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[14px] font-semibold">Night Drive</div>
+          <div className="dim truncate text-[11px] font-medium">The Midnight</div>
+          <div className="mt-1 flex items-center gap-1.5 text-[9.5px] font-semibold text-white/40">
+            <Equalizer playing={playing} color={tint} height={8} bars={4} />
+            Spotify
+          </div>
+        </div>
       </div>
       <div className="relative mt-auto">
-        <div className="truncate text-[14px] font-semibold">Night Drive</div>
-        <div className="dim truncate text-[11px] font-medium">The Midnight</div>
-        <div className="mt-2.5 h-[3px] w-full overflow-hidden rounded-full bg-white/15">
-          <div className="h-full rounded-full bg-white transition-[width] duration-1000 ease-linear" style={{ width: `${(t / total) * 100}%` }} />
+        <SeekBar value={t / total} colour={tint} onSeek={(f) => setT(Math.round(f * total))} />
+        <div className="flex justify-between text-[9px] font-semibold tabular-nums text-white/40">
+          <span>{mmss(t)}</span>
+          <span>-{mmss(total - t)}</span>
         </div>
-        <div className="mt-2.5 flex items-center justify-center gap-5">
+        <div className="mt-1.5 flex items-center justify-between px-1">
+          <button
+            onClick={() => setShuffle((s) => !s)}
+            className="transition-opacity"
+            style={{ color: shuffle ? tint : undefined, opacity: shuffle ? 1 : 0.45 }}
+            aria-label="Shuffle"
+          >
+            <Shuffle size={13} />
+          </button>
           <SkipBack size={14} className="fill-current opacity-80" />
           <button
             onClick={() => setPlaying((p) => !p)}
@@ -122,6 +199,14 @@ export function MusicWidget() {
             {playing ? <Pause size={13} className="fill-current" /> : <Play size={13} className="ml-0.5 fill-current" />}
           </button>
           <SkipForward size={14} className="fill-current opacity-80" />
+          <button
+            onClick={() => setRepeat((r) => !r)}
+            className="transition-opacity"
+            style={{ color: repeat ? tint : undefined, opacity: repeat ? 1 : 0.45 }}
+            aria-label="Repeat"
+          >
+            <Repeat size={13} />
+          </button>
         </div>
       </div>
     </div>
