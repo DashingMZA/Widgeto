@@ -7,7 +7,8 @@ import { resolveLang, type LangSetting } from "@/shared/i18n/locale";
 /**
  * Outside Tauri there is no manager to talk to, so render a default tile.
  * `&size=`, `&accent=`, `&theme=` and `&lang=` let the browser preview exercise each
- * tile size, the per-widget appearance overrides and the UI language.
+ * tile size, the per-widget appearance overrides and the UI language; `&config=`
+ * takes the widget's own settings as JSON.
  */
 export function previewConfig(kind: WidgetKind): ConfigPayload {
   const p = new URLSearchParams(window.location.search);
@@ -16,6 +17,12 @@ export function previewConfig(kind: WidgetKind): ConfigPayload {
   const t = p.get("theme");
   const accent = p.get("accent") ?? undefined;
   const theme = t === "dark" || t === "light" ? t : undefined;
+  let config: Record<string, unknown> | undefined;
+  try {
+    config = JSON.parse(p.get("config") ?? "null") ?? undefined;
+  } catch {
+    /* a malformed preview param just means the defaults */
+  }
   return {
     widget: {
       kind,
@@ -30,6 +37,7 @@ export function previewConfig(kind: WidgetKind): ConfigPayload {
       display: 0,
       accent: accent ? `#${accent.replace(/^#/, "")}` : undefined,
       theme,
+      config,
     },
     settings: {
       ...widgetSettingsOf(DEFAULT_SETTINGS),

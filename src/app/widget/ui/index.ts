@@ -4,3 +4,4 @@ export { TickMeter } from "./TickMeter";
 export { Line } from "./Line";
 export { Stat } from "./Stat";
 export { ListRow, Swatch } from "./ListRow";
+export { Sparkline } from "./Sparkline";

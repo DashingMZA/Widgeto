@@ -260,95 +260,6 @@ pub async fn weather(
     .await
 }
 
-/* ------------------------------------------------------------------ markets */
-
-fn coin_id(symbol: &str) -> Option<&'static str> {
-    Some(match symbol {
-        "BTC" => "bitcoin",
-        "ETH" => "ethereum",
-        "SOL" => "solana",
-        "ADA" => "cardano",
-        "DOGE" => "dogecoin",
-        "XRP" => "ripple",
-        "DOT" => "polkadot",
-        "LINK" => "chainlink",
-        "AVAX" => "avalanche-2",
-        "MATIC" => "matic-network",
-        _ => return None,
-    })
-}
-
-pub const SUPPORTED: [&str; 10] = [
-    "BTC", "ETH", "SOL", "ADA", "DOGE", "XRP", "DOT", "LINK", "AVAX", "MATIC",
-];
-
-#[derive(Serialize, Deserialize, Clone)]
-pub struct Asset {
-    symbol: String,
-    name: String,
-    price: f64,
-    #[serde(rename = "change24h")]
-    change_24h: f64,
-}
-
-#[derive(Serialize, Deserialize, Clone)]
-pub struct Markets {
-    assets: Vec<Asset>,
-    supported: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct CoinPrice {
-    usd: f64,
-    usd_24h_change: Option<f64>,
-}
-
-#[tauri::command]
-pub async fn markets(symbols: Vec<String>) -> Result<Fetched<Markets>, String> {
-    let wanted: Vec<String> = symbols
-        .iter()
-        .map(|s| s.trim().to_uppercase())
-        .filter(|s| coin_id(s).is_some())
-        .take(10)
-        .collect();
-    let wanted = if wanted.is_empty() {
-        vec!["BTC".into(), "ETH".into(), "SOL".into()]
-    } else {
-        wanted
-    };
-    let key = format!("mk:{}", wanted.join(","));
-
-    let list = wanted.clone();
-    through(&key, Duration::from_secs(60), || async move {
-        let ids: Vec<&str> = list.iter().filter_map(|s| coin_id(s)).collect();
-        let url = format!(
-            "https://api.coingecko.com/api/v3/simple/price?ids={}&vs_currencies=usd&include_24hr_change=true",
-            ids.join(",")
-        );
-        let res: std::collections::HashMap<String, CoinPrice> = get_json(&url).await?;
-
-        let assets = list
-            .iter()
-            .filter_map(|sym| {
-                let id = coin_id(sym)?;
-                let row = res.get(id)?;
-                Some(Asset {
-                    symbol: sym.clone(),
-                    name: id.replace('-', " "),
-                    price: row.usd,
-                    change_24h: (row.usd_24h_change.unwrap_or(0.0) * 100.0).round() / 100.0,
-                })
-            })
-            .collect();
-
-        Ok(Markets {
-            assets,
-            supported: SUPPORTED.iter().map(|s| s.to_string()).collect(),
-        })
-    })
-    .await
-}
-
 /* --------------------------------------------------------------------- misc */
 
 #[derive(Serialize)]
@@ -468,28 +379,6 @@ mod tests {
         let _ = weather("Berlin".into(), None, None).await.expect("first");
         let second = weather("Berlin".into(), None, None).await.expect("second");
         assert!(matches!(second.source, crate::cache::Source::Cache));
-    }
-
-    #[tokio::test]
-    #[ignore = "needs network"]
-    async fn markets_returns_live_prices() {
-        let r = markets(vec!["BTC".into(), "ETH".into()]).await.expect("markets");
-        for a in &r.data.assets {
-            println!("{}: ${:.2} ({:+.2}%)", a.symbol, a.price, a.change_24h);
-        }
-        assert_eq!(r.data.assets.len(), 2);
-        assert!(r.data.assets[0].price > 0.0);
-    }
-
-    #[tokio::test]
-    async fn unknown_symbols_fall_back_to_defaults() {
-        // no network needed: the filter runs before the request
-        let filtered: Vec<String> = ["NOPE", "BTC"]
-            .iter()
-            .map(|s| s.to_string())
-            .filter(|s| coin_id(s).is_some())
-            .collect();
-        assert_eq!(filtered, vec!["BTC".to_string()]);
     }
 
     #[tokio::test]

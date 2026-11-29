@@ -211,7 +211,7 @@ sidecar, no port, no CORS and nothing extra to run or ship.
 | ------- | ------ |
 | `weather(place, lat?, lon?)` | Open-Meteo forecast (geocodes the name when no coordinates) |
 | `places(query, lang)` | Open-Meteo geocoding, for the city search |
-| `markets(symbols)` | CoinGecko simple price |
+| `markets(symbols, quote)` | CoinGecko (crypto, gold), ExchangeRate-API (fiat), Nobitex (open-market rial) |
 | `system_stats()` | `sysinfo` — CPU per core, memory, disk, uptime |
 | `net_stats()` | `sysinfo` — real throughput, measured between polls |
 | `battery_stats()` | `starship-battery` — charge, health, time remaining |

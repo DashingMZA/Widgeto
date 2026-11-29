@@ -25,14 +25,23 @@ export interface Weather {
 
 export interface Asset {
   symbol: string;
+  kind: "crypto" | "metal" | "fiat";
   name: string;
+  /** in the quote currency */
   price: number;
-  change24h: number;
+  /** percent; null when the source has nothing honest to say */
+  change24h: number | null;
+  change7d: number | null;
+  /** hourly over the last day / every 3 h over the week; empty without history */
+  spark24h: number[];
+  spark7d: number[];
 }
 
 export interface Markets {
   assets: Asset[];
-  supported: string[];
+  quote: string;
+  /** rial and toman only: the open-market rate, or the official fallback */
+  rateSource: "market" | "official" | null;
 }
 
 /** A place the city search offers. */
@@ -60,7 +69,8 @@ export const fetchWeather = (place: string, lat?: number | null, lon?: number | 
 export const searchPlaces = (query: string, lang: "en" | "fa") =>
   call<Place[]>("places", { query, lang });
 
-export const fetchMarkets = (symbols: string[]) => call<Fetched<Markets>>("markets", { symbols });
+export const fetchMarkets = (symbols: string[], quote: string) =>
+  call<Fetched<Markets>>("markets", { symbols, quote });
 
 /** Coarse location from the IP address, for "use my location". */
 export const fetchWhereami = () =>

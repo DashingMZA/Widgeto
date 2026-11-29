@@ -95,4 +95,9 @@ export default {
   "Pet {name}": "نوازش {name}",
   "{n} pet": "{n} نوازش",
   "{n} pets": "{n} نوازش",
+  "official rate": "نرخ رسمی",
+  "24 hours": "۲۴ ساعت",
+  "7 days": "۷ روز",
+  "24h": "۲۴ ساعت",
+  "7d": "۷ روز",
 } as const;

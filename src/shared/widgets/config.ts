@@ -32,7 +32,21 @@ export const DEFAULT_CONFIG = {
   music: { refreshSec: 2, source: "media" as "media" | "radio" },
   notes: { fontSize: 12 },
   pomodoro: { focusMin: 25, shortMin: 5, longMin: 15 },
-  markets: { symbols: ["BTC", "ETH", "SOL"] as string[], refreshSec: 60 },
+  markets: {
+    symbols: ["BTC", "ETH", "SOL"] as string[],
+    /** the currency every price is shown in; IRT is the toman */
+    quote: "USD",
+    /** "featured" leads with the first symbol; "list" gives every row equal weight */
+    layout: "featured" as "featured" | "list",
+    period: "24h" as "24h" | "7d",
+    chart: true,
+    /** 18.1B rather than 18,140,000,000 */
+    compact: true,
+    /** step the lead through the watchlist, every `rotateSec` */
+    rotate: false,
+    rotateSec: 8,
+    refreshSec: 60,
+  },
   launcher: {
     links: [
       { name: "Gmail", url: "https://mail.google.com" },

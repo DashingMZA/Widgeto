@@ -89,7 +89,7 @@ export function AboutTab() {
       <div className="surface-flat rounded-2xl p-4">
         <h4 className="label-xs mb-1.5">{t("Privacy")}</h4>
         <p className="text-[12px] leading-relaxed text-ink-400">
-          {t("Widgeto runs entirely on your machine. There's no account, no sign-in and nothing about you is collected or sent anywhere. Weather and market prices come from public data providers — Open-Meteo and CoinGecko — purely to show you current conditions and prices; everything else (your notes, tasks and settings) never leaves this device.")}
+          {t("Widgeto runs entirely on your machine. There's no account, no sign-in and nothing about you is collected or sent anywhere. Weather and market prices come from public data providers — Open-Meteo, CoinGecko, ExchangeRate-API and, for the rial and toman, Nobitex — purely to show you current conditions and prices; everything else (your notes, tasks and settings) never leaves this device.")}
         </p>
       </div>
 

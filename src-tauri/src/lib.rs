@@ -1,6 +1,7 @@
 mod apps;
 mod cache;
 mod data;
+mod markets;
 mod ical;
 mod ai;
 mod audio;
@@ -241,7 +242,7 @@ pub fn run() {
             set_startup_prefs,
             set_tray_language,
             data::weather,
-            data::markets,
+            markets::markets,
             data::places,
             data::quote,
             data::whereami,

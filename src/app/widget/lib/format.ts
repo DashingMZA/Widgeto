@@ -11,9 +11,25 @@ export function bytesRate(bps: number): [string, "MB/S" | "KB/S" | "B/S"] {
 
 export const gigabytes = (bytes: number) => bytes / 1_000_000_000;
 
-/** Prices read better without decimals once they are into the thousands. */
-export const money = (n: number) =>
-  n >= 1000 ? fmtNumber(Math.round(n)) : digits(n.toFixed(2));
+/**
+ * A price at the precision it deserves: whole numbers once into the
+ * thousands, cents below that, and three significant digits for the tiny
+ * coins that trade at fractions of a cent. `compact` shortens anything from
+ * ten million up — 18 billion toman reads better as "18B".
+ */
+export function price(n: number, compact = false): string {
+  const abs = Math.abs(n);
+  if (compact && abs >= 1e7) {
+    return fmtNumber(n, { notation: "compact", maximumFractionDigits: abs >= 1e9 ? 2 : 1 });
+  }
+  if (abs >= 1000) return fmtNumber(Math.round(n));
+  if (abs >= 1) return fmtNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (abs === 0) return fmtNumber(0);
+  return fmtNumber(n, { maximumSignificantDigits: 3 });
+}
+
+/** A signed percentage, "+2.40%" — always left to right, digits localised. */
+export const percent = (v: number) => digits(`${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}%`);
 
 /** Seconds as m:ss, for track position. */
 export const mmss = (s: number) =>

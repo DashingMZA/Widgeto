@@ -134,7 +134,7 @@ All-or-None را پیشنهاد می‌دهد؛ زیر آن، یک ردیف بر
 | ------- | ------ |
 | `weather(place, lat?, lon?)` | پیش‌بینی Open-Meteo (بدون مختصات، نام را ژئوکد می‌کند) |
 | `places(query, lang)` | ژئوکدینگ Open-Meteo، برای جست‌وجوی شهر |
-| `markets(symbols)` | قیمت سادهٔ CoinGecko |
+| `markets(symbols, quote)` | CoinGecko (رمزارز و طلا)، ExchangeRate-API (ارزها)، نوبیتکس (ریال بازار آزاد) |
 | `system_stats()` | `sysinfo` — پردازنده به‌ازای هسته، حافظه، دیسک، آپ‌تایم |
 | `net_stats()` | `sysinfo` — توان عبوری واقعی، اندازه‌گیری‌شده بین دو نمونه‌برداری |
 | `battery_stats()` | `starship-battery` — شارژ، سلامت، زمان باقی‌مانده |
