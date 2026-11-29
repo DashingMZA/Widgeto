@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchMedia, mediaControl, mediaSeek, type MediaAction, type MediaNow } from "@/shared/ipc/commands";
+import { mediaControl, mediaSeek, type MediaAction, type MediaNow } from "@/shared/ipc/commands";
+import { fetchMediaReading, usePlayhead, type MediaReading } from "@/shared/media/playhead";
 import { isTauri } from "@/shared/lib/env";
-import { vividColour } from "../lib/colour";
+import { useCoverArt } from "@/shared/media/useCoverArt";
 import { invoke } from "./bridge";
 import { usePoll } from "./usePoll";
 import { SAMPLE_ART, SAMPLE_MEDIA } from "./sample";
@@ -27,75 +28,51 @@ export interface Track {
  */
 export function useIslandMedia(): Track {
   const live = isTauri();
-  const { data, refresh } = usePoll(fetchMedia, 1500, live, live ? undefined : SAMPLE_MEDIA);
+  const [shownAt] = useState(() => Date.now());
+  const sampleReading = useRef<MediaReading>({ ...SAMPLE_MEDIA, startedAt: shownAt, readAt: shownAt });
+  const { data, refresh } = usePoll(fetchMediaReading, 1500, live, live ? undefined : sampleReading.current);
 
   // outside the app the sample track still answers its buttons
-  const [sample, setSample] = useState({ playing: true, shuffle: false, repeat: "none" as MediaNow["repeat"] });
-  const media = live || !data ? data : { ...data, ...sample };
+  const [sample, setSample] = useState({ shuffle: false, repeat: "none" as MediaNow["repeat"] });
+  const reading = live || !data ? data : { ...data, ...sample };
 
-  const key = media?.title ? `${media.title}\u001f${media.artist ?? ""}` : null;
+  const key = reading?.title ? `${reading.title}\u001f${reading.artist ?? ""}\u001f${reading.app ?? ""}` : null;
 
-  const [art, setArt] = useState<{ key: string; src: string | null; tint: string | null } | null>(null);
-  useEffect(() => {
-    if (!key) return;
-    let alive = true;
-    let tries = 0;
-    let t: ReturnType<typeof setTimeout>;
-    const load = async () => {
-      const src = live ? await invoke<string | null>("media_art").catch(() => null) : SAMPLE_ART;
-      const tint = src ? await vividColour(src) : null;
-      if (!alive) return;
-      setArt({ key, src, tint });
-      // Players often publish the cover a moment — sometimes seconds — after
-      // the title, so keep asking for a while. The native side only caches a
-      // cover it actually found, so each retry is a real read.
-      if (!src && ++tries < 10) t = setTimeout(load, 2000);
-    };
-    void load();
-    return () => {
-      alive = false;
-      clearTimeout(t);
-    };
-  }, [key, live]);
+  const art = useCoverArt(key, () =>
+    live ? invoke<string | null>("media_art") : Promise.resolve(SAMPLE_ART),
+  );
 
-  // Anchor the playhead whenever the reported position or state really changes.
-  const anchor = useRef({ pos: 0, at: Date.now(), key: null as string | null, playing: false, raw: -1 });
-  const raw = media?.positionSec ?? 0;
-  const playing = !!media?.playing;
-  const a = anchor.current;
-  if (a.key !== key || a.raw !== raw || a.playing !== playing) {
-    const carried = a.key === key && a.raw === raw ? a.pos + (a.playing ? (Date.now() - a.at) / 1000 : 0) : raw;
-    anchor.current = { pos: carried, at: Date.now(), key, playing, raw };
-  }
+  // the same playhead model the Music widget uses, so the two never disagree
+  const head = usePlayhead(reading, key);
+  const media = reading ? { ...reading, playing: head.playing } : undefined;
 
-  const dur = media?.durationSec ?? 0;
-  const positionAt = (now: number) => {
-    const { pos, at, playing: p } = anchor.current;
-    const v = pos + (p ? (now - at) / 1000 : 0);
-    return dur > 0 ? Math.min(dur, Math.max(0, v)) : Math.max(0, v);
+  const settle = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => settle.current.forEach(clearTimeout), []);
+  // the player needs a beat to report what changed — some (Spotify) a second
+  const resync = () => {
+    settle.current.forEach(clearTimeout);
+    settle.current = [300, 1200].map((ms) => setTimeout(refresh, ms));
   };
 
-  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(settle.current), []);
-
-  const [, bump] = useState(0);
+  const dur = reading?.durationSec ?? 0;
   const seek = (sec: number) => {
     const to = dur > 0 ? Math.min(dur, Math.max(0, sec)) : Math.max(0, sec);
-    anchor.current = { ...anchor.current, pos: to, at: Date.now() };
-    bump((n) => n + 1);
+    const done = head.act(() => ({ pos: to }));
     if (!live) return;
     void mediaSeek(to)
-      .catch(() => {})
+      .catch(() => {
+        /* the player refused; the next reading says where it really is */
+      })
       .finally(() => {
-        clearTimeout(settle.current);
-        settle.current = setTimeout(refresh, 300);
+        done();
+        resync();
       });
   };
 
   const send = async (action: MediaAction) => {
+    const done = action === "toggle" ? head.act((cur) => ({ playing: !cur.playing })) : null;
     if (!live) {
       setSample((s) => {
-        if (action === "toggle") return { ...s, playing: !s.playing };
         if (action === "shuffle") return { ...s, shuffle: !s.shuffle };
         if (action === "repeat")
           return { ...s, repeat: s.repeat === "none" ? "list" : s.repeat === "list" ? "track" : "none" };
@@ -108,10 +85,9 @@ export function useIslandMedia(): Track {
     } catch {
       /* nothing is playing, or the source refused */
     }
-    clearTimeout(settle.current);
-    settle.current = setTimeout(refresh, 250);
+    done?.();
+    resync();
   };
 
-  const current = art && art.key === key ? art : null;
-  return { media, key, art: current?.src ?? null, tint: current?.tint ?? null, positionAt, send, seek };
+  return { media, key, art: art.src, tint: art.tint, positionAt: head.positionAt, send, seek };
 }

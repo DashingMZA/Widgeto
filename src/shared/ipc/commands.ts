@@ -135,6 +135,8 @@ export const fetchSystem = () => call<SystemStats>("system_stats");
 export const fetchNet = () => call<NetStats>("net_stats");
 export const fetchBattery = () => call<BatteryStats>("battery_stats");
 export const fetchMedia = () => call<MediaNow>("media_now");
+/** The current track's cover as a data URL; null when the player has none. */
+export const fetchMediaArt = () => call<string | null>("media_art");
 
 export type MediaAction = "play" | "pause" | "toggle" | "next" | "prev" | "shuffle" | "repeat";
 

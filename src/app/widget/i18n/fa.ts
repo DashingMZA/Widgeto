@@ -100,4 +100,11 @@ export default {
   "7 days": "۷ روز",
   "24h": "۲۴ ساعت",
   "7d": "۷ روز",
+  "Seek": "جابه‌جایی",
+  "Live · no timeline": "زنده · بدون خط زمانی",
+  "Shuffle on": "پخش تصادفی روشن",
+  "Shuffle off": "پخش تصادفی خاموش",
+  "Repeat this track": "تکرار همین آهنگ",
+  "Repeat all": "تکرار همه",
+  "Repeat off": "بدون تکرار",
 } as const;

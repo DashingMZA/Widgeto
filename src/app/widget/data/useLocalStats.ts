@@ -1,15 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   fetchBattery,
-  fetchMedia,
   fetchNet,
   fetchSystem,
   type BatteryStats,
-  type MediaNow,
   type NetStats,
   type SystemStats,
 } from "@/shared/ipc/commands";
 import { isTauri } from "@/shared/lib/env";
+import { fetchMediaReading, type MediaReading } from "@/shared/media/playhead";
 import { useSlowdown } from "../lib/useSlowdown";
 
 /**
@@ -36,4 +35,5 @@ function usePolled<T>(key: string, fn: () => Promise<T>, seconds: number) {
 export const useSystem = (sec = 2) => usePolled<SystemStats>("system", fetchSystem, sec);
 export const useNet = (sec = 2) => usePolled<NetStats>("net", fetchNet, sec);
 export const useBattery = (sec = 20) => usePolled<BatteryStats>("battery", fetchBattery, sec);
-export const useMedia = (sec = 2) => usePolled<MediaNow>("media", fetchMedia, sec);
+/** Stamped with when it was asked for, so the playhead can tell stale from fresh. */
+export const useMedia = (sec = 2) => usePolled<MediaReading>("media", fetchMediaReading, sec);

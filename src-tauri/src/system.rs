@@ -236,9 +236,10 @@ pub struct MediaNow {
     artist: Option<String>,
     album: Option<String>,
     app: Option<String>,
-    /// present only when the source reports a timeline
+    /// present only when the source reports a timeline; fractional, and
+    /// already carried forward to the moment it was read
     #[serde(rename = "positionSec")]
-    position_sec: Option<u64>,
+    position_sec: Option<f64>,
     #[serde(rename = "durationSec")]
     duration_sec: Option<u64>,
     /// `None` when the player does not report it
@@ -310,21 +311,93 @@ fn media_now_blocking() -> Result<MediaNow, String> {
     if let Ok(t) = session.GetTimelineProperties() {
         // TimeSpan ticks are signed 100 ns units; read them as such so a
         // negative value cannot wrap into an enormous one.
-        let secs = |d: windows::core::Result<windows::Foundation::TimeSpan>| d.map(|d| d.Duration / 10_000_000).ok();
-        let start = secs(t.StartTime()).unwrap_or(0);
-        let pos = secs(t.Position()).unwrap_or(0) - start;
-        let end = secs(t.EndTime()).unwrap_or(0) - start;
+        let secs = |d: windows::core::Result<windows::Foundation::TimeSpan>| {
+            d.map(|d| d.Duration as f64 / 10_000_000.0).ok()
+        };
+        let start = secs(t.StartTime()).unwrap_or(0.0);
+        let mut pos = secs(t.Position()).unwrap_or(0.0) - start;
+        let end = secs(t.EndTime()).unwrap_or(0.0) - start;
         // Live streams (a YouTube live in a browser, a radio station) report a
         // made-up timeline: an end centuries away, or a playhead far past it.
         // Nothing real lasts more than a day, so anything else is live.
-        const LONGEST: i64 = 24 * 60 * 60;
-        if end > 0 && end <= LONGEST && (0..=end + 5).contains(&pos) {
-            out.position_sec = Some(pos.min(end) as u64);
-            out.duration_sec = Some(end as u64);
+        const LONGEST: f64 = 24.0 * 60.0 * 60.0;
+        if end > 0.0 && end <= LONGEST && (0.0..=end + 5.0).contains(&pos) {
+            // `Position` is where the playhead was at `LastUpdatedTime`, not
+            // now. Players only republish it now and then — Spotify every few
+            // seconds, browsers often only on play, pause or seek — so reading
+            // it raw makes the bar crawl in jumps or stand still. Carry it
+            // forward by the time that has passed since.
+            //
+            // Only while the stamp actually follows the position, though: a
+            // player that republishes the one without the other would make
+            // this run ahead and snap back.
+            let stamp = t.LastUpdatedTime().map(|u| u.UniversalTime).unwrap_or(0);
+            let trusted = crate::playhead::stamps()
+                .lock()
+                .map(|mut s| s.observe(&track_key(&out), pos, stamp))
+                .unwrap_or(false);
+            if out.playing && trusted {
+                if let Some(since) = seconds_since(stamp) {
+                    let ahead = pos + since;
+                    // a stamp the player never set reads as decades ago; only
+                    // trust it while it lands inside the track
+                    if (0.0..=end + 2.0).contains(&ahead) {
+                        pos = ahead;
+                    }
+                }
+            }
+            out.position_sec = Some(pos.clamp(0.0, end));
+            out.duration_sec = Some(end.round() as u64);
+        }
+    }
+
+    // What Widgeto asked for and the player has not confirmed yet wins, so the
+    // bar never snaps back after a seek or play/pause — in any window.
+    if out.title.is_some() {
+        let raw = crate::playhead::Reading {
+            playing: out.playing,
+            pos: out.position_sec,
+            end: out.duration_sec.map(|d| d as f64),
+        };
+        if let Ok(mut p) = crate::playhead::pending().lock() {
+            let got = p.reconcile(&track_key(&out), raw, std::time::Instant::now());
+            out.playing = got.playing;
+            if let (Some(pos), Some(end)) = (got.pos, raw.end) {
+                out.position_sec = Some(pos.clamp(0.0, end));
+            }
         }
     }
 
     Ok(out)
+}
+
+/// Names the track a reading belongs to: a pending seek for one song must not
+/// leak onto the next.
+fn track_key(m: &MediaNow) -> String {
+    format!(
+        "{}\u{1f}{}\u{1f}{}",
+        m.app.as_deref().unwrap_or(""),
+        m.title.as_deref().unwrap_or(""),
+        m.artist.as_deref().unwrap_or("")
+    )
+}
+
+/// Seconds from a WinRT `DateTime` (100 ns ticks since 1601) until now.
+/// `None` when the stamp is unset or in the future.
+#[cfg(windows)]
+fn seconds_since(ticks: i64) -> Option<f64> {
+    const UNIX_FROM_1601: i64 = 11_644_473_600 * 10_000_000;
+    if ticks <= 0 {
+        return None;
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_nanos() as i64
+        / 100
+        + UNIX_FROM_1601;
+    let d = (now - ticks) as f64 / 10_000_000.0;
+    (d >= 0.0).then_some(d)
 }
 
 #[cfg(not(windows))]
@@ -336,6 +409,8 @@ fn media_now_blocking() -> Result<MediaNow, String> {
 #[cfg(windows)]
 fn media_control_blocking(action: String) -> Result<(), String> {
     let session = active_session()?.ok_or("nothing is playing")?;
+    // what the user sees right now, so play/pause can be shown at once
+    let before = media_now_blocking().ok();
 
     let op = match action.as_str() {
         "shuffle" => {
@@ -371,6 +446,21 @@ fn media_control_blocking(action: String) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
 
     pollster::block_on(op).map_err(|e| e.to_string())?;
+
+    if let (Some(m), Ok(mut p)) = (before, crate::playhead::pending().lock()) {
+        let now = std::time::Instant::now();
+        let wanted = match action.as_str() {
+            "play" => Some(true),
+            "pause" => Some(false),
+            "toggle" => Some(!m.playing),
+            _ => None,
+        };
+        match (wanted, action.as_str()) {
+            (Some(w), _) => p.play(&track_key(&m), w, m.position_sec, now),
+            (None, "next" | "prev") => p.clear(),
+            _ => {}
+        }
+    }
     Ok(())
 }
 
@@ -577,11 +667,30 @@ pub async fn media_seek(seconds: f64) -> Result<(), String> {
 #[cfg(windows)]
 fn media_seek_blocking(seconds: f64) -> Result<(), String> {
     let session = active_session()?.ok_or("nothing is playing")?;
-    let ticks = (seconds.max(0.0) * 10_000_000.0) as i64;
+    let before = media_now_blocking().ok();
+    let seconds = match before.as_ref().and_then(|m| m.duration_sec) {
+        Some(d) => seconds.clamp(0.0, d as f64),
+        None => seconds.max(0.0),
+    };
+    // positions are read relative to the timeline's start, so write them back
+    // the same way
+    let start = session
+        .GetTimelineProperties()
+        .and_then(|t| t.StartTime())
+        .map(|d| d.Duration)
+        .unwrap_or(0)
+        .max(0);
+    let ticks = start + (seconds * 10_000_000.0) as i64;
     let op = session
         .TryChangePlaybackPositionAsync(ticks)
         .map_err(|e| e.to_string())?;
-    pollster::block_on(op).map_err(|e| e.to_string())?;
+    let accepted = pollster::block_on(op).map_err(|e| e.to_string())?;
+    if !accepted {
+        return Err("the player did not take the seek".into());
+    }
+    if let (Some(m), Ok(mut p)) = (before, crate::playhead::pending().lock()) {
+        p.seek(&track_key(&m), seconds, std::time::Instant::now());
+    }
     Ok(())
 }
 
@@ -595,6 +704,22 @@ fn media_seek_blocking(_seconds: f64) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn winrt_stamps_read_as_elapsed_seconds() {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos() as i64
+            / 100
+            + 11_644_473_600 * 10_000_000;
+        let three_ago = now - 3 * 10_000_000;
+        let d = seconds_since(three_ago).expect("past stamp");
+        assert!((2.9..3.5).contains(&d), "{d}");
+        assert_eq!(seconds_since(0), None, "unset stamp");
+        assert_eq!(seconds_since(now + 600 * 10_000_000), None, "future stamp");
+    }
 
     #[test]
     fn system_stats_are_plausible() {

@@ -6,6 +6,7 @@ mod ical;
 mod ai;
 mod audio;
 mod island;
+mod playhead;
 mod radio;
 mod system;
 

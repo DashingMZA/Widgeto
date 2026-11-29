@@ -86,12 +86,18 @@ export function Slider({ value, onChange, onCommit, colour = "#fff", disabled, l
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
+  // the pointer handlers can fire again before a re-render; read this
+  const dragging = useRef(false);
   const at = (x: number) => {
     const r = ref.current?.getBoundingClientRect();
     if (!r || r.width === 0) return 0;
     return Math.min(1, Math.max(0, (x - r.left) / r.width));
   };
   const shown = Math.min(1, Math.max(0, drag ?? value));
+  // a seek or a new track snaps; only the playhead's own steps glide
+  const prev = useRef(shown);
+  const jump = Math.abs(shown - prev.current) > 0.05;
+  prev.current = shown;
 
   return (
     <div
@@ -109,23 +115,28 @@ export function Slider({ value, onChange, onCommit, colour = "#fff", disabled, l
       onPointerDown={(e) => {
         if (disabled) return;
         e.currentTarget.setPointerCapture(e.pointerId);
+        dragging.current = true;
         const v = at(e.clientX);
         setDrag(v);
         onChange?.(v);
       }}
       onPointerMove={(e) => {
-        if (drag === null) return;
+        if (!dragging.current) return;
         const v = at(e.clientX);
         setDrag(v);
         onChange?.(v);
       }}
       onPointerUp={(e) => {
-        if (drag === null) return;
+        if (!dragging.current) return;
+        dragging.current = false;
         const v = at(e.clientX);
         setDrag(null);
         onCommit?.(v);
       }}
-      onPointerCancel={() => setDrag(null)}
+      onPointerCancel={() => {
+        dragging.current = false;
+        setDrag(null);
+      }}
       onKeyDown={(e) => {
         if (disabled) return;
         const step = e.key === "ArrowRight" || e.key === "ArrowUp" ? 0.05 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -0.05 : 0;
@@ -139,7 +150,7 @@ export function Slider({ value, onChange, onCommit, colour = "#fff", disabled, l
       <div className="island-slider-track">
         <div
           className="island-slider-fill"
-          style={{ width: `${shown * 100}%`, background: colour, transition: drag !== null ? "none" : `width ${glide}` }}
+          style={{ width: `${shown * 100}%`, background: colour, transition: drag !== null || jump ? "none" : `width ${glide}` }}
         />
       </div>
     </div>
