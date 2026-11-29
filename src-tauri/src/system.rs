@@ -592,51 +592,6 @@ fn media_seek_blocking(_seconds: f64) -> Result<(), String> {
 
 /* ------------------------------------------------------------------ launch */
 
-/// Open a URL, a file, or an executable. Quick Launch entries can be any of
-/// the three, so this hands anything non-http to the OS shell.
-#[tauri::command]
-pub fn launch(target: String) -> Result<(), String> {
-    let t = target.trim();
-    if t.is_empty() {
-        return Err("nothing to launch".into());
-    }
-
-    if t.starts_with("http://") || t.starts_with("https://") {
-        return open_with_shell(t);
-    }
-
-    let path = std::path::Path::new(t);
-    if path.is_file() || path.is_dir() {
-        return open_with_shell(t);
-    }
-
-    // app:// style protocol handlers and bare commands both go to the shell
-    open_with_shell(t)
-}
-
-fn open_with_shell(target: &str) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        std::process::Command::new("cmd")
-            .args(["/C", "start", "", target])
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        return Ok(());
-    }
-    #[cfg(not(windows))]
-    {
-        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        std::process::Command::new(opener)
-            .arg(target)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        Ok(())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

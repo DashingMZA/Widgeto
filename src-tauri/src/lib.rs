@@ -1,3 +1,4 @@
+mod apps;
 mod cache;
 mod data;
 mod ical;
@@ -266,7 +267,11 @@ pub fn run() {
             island::island_ready,
             island::island_hit,
             island::island_clipboard,
-            system::launch,
+            apps::launch,
+            apps::launch_icon,
+            apps::installed_apps,
+            apps::set_startup_apps,
+            apps::run_startup_apps_now,
             ical::calendar_events,
             radio::radio_search,
             radio::radio_click,
@@ -333,6 +338,9 @@ pub fn run() {
                 // launched by the OS at login, or the user chose to start in
                 // the tray: come up as a tray icon only
                 let from_login = std::env::args().any(|a| a == "--startup");
+                if from_login {
+                    apps::run_startup_apps_at_login();
+                }
                 if from_login || read_startup_prefs().contains("\"startInTray\":true") {
                     let _ = w.hide();
                     let _ = w.emit_to("main", "manager:visible", false);

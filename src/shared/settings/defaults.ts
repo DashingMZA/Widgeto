@@ -24,6 +24,8 @@ export const DEFAULT_SETTINGS: Settings = {
   managerAlwaysOnTop: false,
   launchAtLogin: false,
   startInTray: false,
+  startupApps: [],
+  startupAppsGap: 2,
   captureHotkey: "CommandOrControl+Shift+N",
   reduceMotion: false,
   powerSaver: "onBattery",

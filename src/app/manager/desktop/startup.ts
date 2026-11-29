@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { isTauri } from "@/shared/lib/env";
+import { setStartupApps } from "@/shared/ipc/commands";
 import { useApp } from "@/app/manager/store";
 
 /**
@@ -51,4 +53,18 @@ export async function setStartInTray(startInTray: boolean) {
 
 export async function setLowMemory(lowMemory: boolean) {
   await write(useApp.getState().settings.startInTray, lowMemory);
+}
+
+/**
+ * Keeps the startup apps mirrored on disk. The login launch opens them from
+ * Rust before any webview has loaded, so it cannot read them out of the store.
+ * Written once on boot too, so a list saved before this existed still runs.
+ */
+export function useStartupAppsSync() {
+  const apps = useApp((s) => s.settings.startupApps);
+  const gap = useApp((s) => s.settings.startupAppsGap);
+  useEffect(() => {
+    if (!isTauri()) return;
+    void setStartupApps(apps, gap).catch(() => {});
+  }, [apps, gap]);
 }

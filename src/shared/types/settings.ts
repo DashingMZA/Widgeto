@@ -36,6 +36,10 @@ export interface Settings {
   launchAtLogin: boolean;
   /** come up as a tray icon rather than opening the manager */
   startInTray: boolean;
+  /** apps, sites or files opened one after another when Windows starts us at login */
+  startupApps: { name: string; url: string }[];
+  /** pause between one startup app and the next, in seconds */
+  startupAppsGap: number;
   /** global shortcut that opens quick capture; empty disables it */
   captureHotkey: string;
   reduceMotion: boolean;

@@ -5194,6 +5194,7 @@ dependencies = [
 name = "widgeto"
 version = "0.3.0"
 dependencies = [
+ "png 0.17.16",
  "pollster",
  "reqwest",
  "serde",

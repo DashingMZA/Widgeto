@@ -4,9 +4,13 @@ import { useApp, DEFAULT_SETTINGS } from "@/app/manager/store";
 import { setAlwaysOnTop } from "@/app/manager/lib/window";
 import { setStartInTray } from "@/app/manager/desktop/startup";
 import { AutostartToggle } from "../controls/AutostartToggle";
+import { StartupApps } from "../controls/StartupApps";
 import { HotkeyField } from "../controls/HotkeyField";
 import { UpdateStatus } from "../controls/UpdateStatus";
 import { useT } from "@/app/manager/i18n";
+
+/** What "Restore defaults" puts back — the sliders, not the startup list someone built. */
+const { startupApps: _apps, startupAppsGap: _gap, ...PREFERENCE_DEFAULTS } = DEFAULT_SETTINGS;
 
 export function SystemTab() {
   const t = useT();
@@ -64,6 +68,7 @@ export function SystemTab() {
             }}
           />
         </SettingRow>
+        <StartupApps />
       </SettingGroup>
 
       <SettingGroup title={t("Updates")}>
@@ -115,7 +120,7 @@ export function SystemTab() {
           title={t("Restore default preferences")}
           hint={t("Keeps your widgets, resets the sliders.")}
         >
-          <button className="btn" onClick={() => update(DEFAULT_SETTINGS)}>
+          <button className="btn" onClick={() => update(PREFERENCE_DEFAULTS)}>
             {t("Restore defaults")}
           </button>
         </SettingRow>

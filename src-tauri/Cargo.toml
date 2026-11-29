@@ -30,6 +30,8 @@ sysinfo = "0.39"
 starship-battery = "0.11"
 # blocks on the WinRT futures without dragging in a full async runtime
 pollster = "0.4"
+# app icons come out of the shell as raw bitmaps
+png = "0.17"
 
 # Reading the current media session is a Windows-only API.
 [target.'cfg(windows)'.dependencies]
@@ -40,6 +42,7 @@ windows = { version = "0.62", features = [
   "Storage_Streams",
   "Media",
   "Win32_Foundation",
+  "Win32_Graphics_Gdi",
   "Win32_Media_Audio",
   "Win32_Media_Audio_Endpoints",
   "Win32_Security_Credentials",
@@ -51,6 +54,7 @@ windows = { version = "0.62", features = [
   "Win32_System_Registry",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
 ] }
 
 [dev-dependencies]

@@ -1,25 +1,64 @@
-import { useMemo } from "react";
-import { Globe } from "lucide-react";
+import { Folder, FileText } from "lucide-react";
 import { Pad } from "../ui";
 import { useWidgetConfig } from "../prefs";
-import { launch } from "@/shared/ipc/commands";
-import { bySize, isSm } from "../lib/scale";
+import { launch, type LaunchItem } from "@/shared/ipc/commands";
+import { useLaunchIcon, targetKind } from "@/shared/lib/useLaunchIcon";
+import { bySize, isLg, isSm } from "../lib/scale";
+import type { SizeKey } from "@/shared/types/widget";
 import type { WidgetBodyProps } from "./props";
 import { useT } from "../i18n";
 
-const WEB = /^https?:\/\//i;
-const BARE_HOST = /^[\w.-]+\.[a-z]{2,}/i;
+/** First letter of the name, for a target with no icon of its own. */
+function monogram(name: string) {
+  return Array.from(name.trim())[0]?.toUpperCase() ?? "•";
+}
 
-/** Favicons come straight from the site, so any URL the user adds gets a mark. */
-function faviconFor(url: string) {
-  // only web links have a favicon; exes and files fall back to a glyph
-  if (!WEB.test(url) && !BARE_HOST.test(url)) return null;
-  try {
-    const host = new URL(WEB.test(url) ? url : `https://${url}`).hostname;
-    return `https://www.google.com/s2/favicons?sz=64&domain=${host}`;
-  } catch {
-    return null;
-  }
+function Tile({ item, size }: { item: LaunchItem; size: SizeKey }) {
+  const icon = useLaunchIcon(item.url);
+  const kind = targetKind(item.url);
+  const px = bySize(size, 22, 28, 30);
+  const labelled = isLg(size);
+
+  return (
+    <button
+      data-nodrag
+      title={item.name}
+      onClick={() => void launch(item.url).catch(() => {})}
+      className="group flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl
+                 bg-white/8 px-1 transition-[background-color,transform] duration-150
+                 hover:bg-white/16 active:scale-95"
+      style={{ aspectRatio: isSm(size) ? "1.5 / 1" : "1 / 1" }}
+    >
+      <span className="grid place-items-center" style={{ width: px, height: px }}>
+        {icon ? (
+          <img
+            src={icon}
+            alt=""
+            width={px}
+            height={px}
+            draggable={false}
+            className="rounded-[6px] object-contain transition-transform duration-150 group-hover:scale-105"
+          />
+        ) : kind === "folder" ? (
+          <Folder size={px * 0.8} strokeWidth={1.8} />
+        ) : kind === "file" ? (
+          <FileText size={px * 0.8} strokeWidth={1.8} />
+        ) : (
+          <span
+            className="grid h-full w-full place-items-center rounded-[8px] bg-white/12 font-bold"
+            style={{ fontSize: px * 0.5 }}
+          >
+            {monogram(item.name)}
+          </span>
+        )}
+      </span>
+      {labelled && (
+        <span dir="auto" className="dim w-full truncate text-center text-[9.5px] font-medium leading-tight">
+          {item.name}
+        </span>
+      )}
+    </button>
+  );
 }
 
 export default function LauncherWidget({ size }: WidgetBodyProps) {
@@ -27,14 +66,7 @@ export default function LauncherWidget({ size }: WidgetBodyProps) {
   const { links } = useWidgetConfig("launcher");
   const count = bySize(size, 4, 6, 9);
   const cols = isSm(size) ? 2 : 3;
-
-  const shown = useMemo(
-    () => links.slice(0, count).map((l) => ({ ...l, icon: faviconFor(l.url) })),
-    [links, count],
-  );
-
-  const glyph = bySize(size, 15, 18);
-  const px = bySize(size, 16, 20);
+  const shown = links.slice(0, count);
 
   return (
     <Pad size={size} className="justify-between">
@@ -49,31 +81,8 @@ export default function LauncherWidget({ size }: WidgetBodyProps) {
           className="grid flex-1 content-center gap-2"
           style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
         >
-          {shown.map((l) => (
-            <button
-              key={l.url + l.name}
-              data-nodrag
-              title={`${l.name} — ${l.url}`}
-              onClick={() => void launch(l.url).catch(() => {})}
-              className="grid min-h-0 place-items-center rounded-2xl bg-white/8
-                         transition-colors hover:bg-white/16"
-              style={{ aspectRatio: isSm(size) ? "1.5 / 1" : "1 / 1" }}
-            >
-              {l.icon ? (
-                <img
-                  src={l.icon}
-                  alt=""
-                  width={px}
-                  height={px}
-                  className="rounded-[4px]"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).style.display = "none";
-                  }}
-                />
-              ) : (
-                <Globe size={glyph} strokeWidth={1.9} />
-              )}
-            </button>
+          {shown.map((l, i) => (
+            <Tile key={`${l.url}-${i}`} item={l} size={size} />
           ))}
         </div>
       )}

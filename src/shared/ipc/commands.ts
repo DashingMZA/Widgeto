@@ -124,8 +124,31 @@ export const fetchVolume = () => call<Volume>("volume_get");
 export const setVolume = (level: number) => call<Volume>("volume_set", { level });
 export const setMuted = (muted: boolean) => call<Volume>("volume_mute", { muted });
 
-/** Opens a URL, a file, a folder or an executable. */
+/** Opens a URL, a file, a folder, an installed app or an executable. */
 export const launch = (target: string) => call<void>("launch", { target });
+
+/** Something Quick Launch or the startup list can open. */
+export interface LaunchItem {
+  name: string;
+  url: string;
+}
+
+/**
+ * A target's icon as a data URL — the site's favicon, or the icon Windows shows
+ * for the app, file or folder. The webviews never load remote images, so this
+ * is the only way an icon reaches them.
+ */
+export const launchIcon = (target: string) => call<string | null>("launch_icon", { target });
+
+/** Every app in the Start menu's "All apps" list, Store apps included. */
+export const installedApps = () => call<LaunchItem[]>("installed_apps");
+
+/** Mirrors the startup list to disk, where the login launch reads it. */
+export const setStartupApps = (apps: LaunchItem[], gapSec: number) =>
+  call<void>("set_startup_apps", { apps, gapSec });
+
+/** Opens the startup list now, in order, to try it out. */
+export const runStartupAppsNow = () => call<void>("run_startup_apps_now");
 
 /* -------------------------------------------------------------- calendar */
 
