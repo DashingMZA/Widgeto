@@ -132,7 +132,8 @@ All-or-None را پیشنهاد می‌دهد؛ زیر آن، یک ردیف بر
 
 | دستور | منبع |
 | ------- | ------ |
-| `weather(place)` | ژئوکدینگ و پیش‌بینی Open-Meteo |
+| `weather(place, lat?, lon?)` | پیش‌بینی Open-Meteo (بدون مختصات، نام را ژئوکد می‌کند) |
+| `places(query, lang)` | ژئوکدینگ Open-Meteo، برای جست‌وجوی شهر |
 | `markets(symbols)` | قیمت سادهٔ CoinGecko |
 | `system_stats()` | `sysinfo` — پردازنده به‌ازای هسته، حافظه، دیسک، آپ‌تایم |
 | `net_stats()` | `sysinfo` — توان عبوری واقعی، اندازه‌گیری‌شده بین دو نمونه‌برداری |

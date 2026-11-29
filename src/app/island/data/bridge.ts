@@ -28,6 +28,7 @@ export const DEFAULT_ISLAND_CONFIG: IslandConfig = {
   hiddenTabs: [],
   idle: "auto",
   weatherPlace: null,
+  weatherAt: null,
   focus: { focusMin: 25, shortMin: 5, longMin: 15 },
   ai: { provider: "claude", model: "claude-opus-5-5", baseUrl: null, hotkey: "CommandOrControl+Shift+Space" },
 };

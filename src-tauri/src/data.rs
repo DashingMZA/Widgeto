@@ -72,8 +72,11 @@ pub struct Weather {
 
 #[derive(Deserialize)]
 struct GeoHit {
+    id: Option<i64>,
     name: String,
     country_code: Option<String>,
+    country: Option<String>,
+    admin1: Option<String>,
     latitude: f64,
     longitude: f64,
 }
@@ -128,32 +131,103 @@ fn weekday(iso: &str) -> String {
     WEEKDAYS[(((h + 6) % 7) as usize).min(6)].to_string()
 }
 
+/// A place the city search offers.
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Place {
+    id: i64,
+    name: String,
+    /// state or province, to tell the three Springfields apart
+    region: Option<String>,
+    country: Option<String>,
+    #[serde(rename = "countryCode")]
+    country_code: Option<String>,
+    lat: f64,
+    lon: f64,
+}
+
+/// Places whose name starts with `query`, biggest first, named in `lang`
+/// where the gazetteer knows a translation.
 #[tauri::command]
-pub async fn weather(place: String) -> Result<Fetched<Weather>, String> {
+pub async fn places(query: String, lang: Option<String>) -> Result<Vec<Place>, String> {
+    let query = query.trim().to_string();
+    // the geocoder answers nothing useful under two characters
+    if query.chars().count() < 2 {
+        return Ok(vec![]);
+    }
+    let lang = match lang.as_deref() {
+        Some("fa") => "fa",
+        _ => "en",
+    };
+    let key = format!("geo:{lang}:{}", query.to_lowercase());
+    let hits = through(&key, Duration::from_secs(24 * 60 * 60), || async {
+        let geo: GeoResp = get_json(&format!(
+            "https://geocoding-api.open-meteo.com/v1/search?count=8&format=json&language={lang}&name={}",
+            urlencoding(&query)
+        ))
+        .await?;
+        // the gazetteer lists districts and suburbs under the city's own
+        // name; with the same region and country they cannot be told apart,
+        // so keep only the first — the biggest, as it ranks them
+        let mut seen = std::collections::HashSet::new();
+        Ok(geo
+            .results
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|h| seen.insert((h.name.clone(), h.admin1.clone(), h.country_code.clone())))
+            .map(|h| Place {
+                id: h.id.unwrap_or(0),
+                name: h.name,
+                region: h.admin1,
+                country: h.country,
+                country_code: h.country_code,
+                lat: h.latitude,
+                lon: h.longitude,
+            })
+            .collect::<Vec<_>>())
+    })
+    .await?;
+    Ok(hits.data)
+}
+
+/// Weather for a place. A place picked from the search arrives with its
+/// coordinates, which are used as they are; a bare name (older settings, or
+/// one typed before the search existed) is geocoded to its best match.
+#[tauri::command]
+pub async fn weather(
+    place: String,
+    lat: Option<f64>,
+    lon: Option<f64>,
+) -> Result<Fetched<Weather>, String> {
     let place = if place.trim().is_empty() {
         "Amsterdam".to_string()
     } else {
         place.trim().to_string()
     };
-    let key = format!("wx:{}", place.to_lowercase());
+    let coords = lat.zip(lon).filter(|(a, o)| a.is_finite() && o.is_finite());
+    let key = match coords {
+        Some((a, o)) => format!("wx:{a:.3},{o:.3}"),
+        None => format!("wx:{}", place.to_lowercase()),
+    };
 
     through(&key, Duration::from_secs(10 * 60), || async {
-        let geo: GeoResp = get_json(&format!(
-            "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name={}",
-            urlencoding(&place)
-        ))
-        .await?;
-
-        let hit = geo
-            .results
-            .and_then(|r| r.into_iter().next())
-            .ok_or_else(|| format!("no place matches \"{place}\""))?;
+        let (name, country, lat, lon) = match coords {
+            Some((a, o)) => (place.clone(), None, a, o),
+            None => {
+                let geo: GeoResp = get_json(&format!(
+                    "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name={}",
+                    urlencoding(&place)
+                ))
+                .await?;
+                let hit = geo
+                    .results
+                    .and_then(|r| r.into_iter().next())
+                    .ok_or_else(|| format!("no place matches \"{place}\""))?;
+                (hit.name, hit.country_code, hit.latitude, hit.longitude)
+            }
+        };
 
         let url = format!(
-            "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}\
-&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code\
-&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto",
-            hit.latitude, hit.longitude
+            "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto"
         );
         let w: ForecastResp = get_json(&url).await?;
         let (label, icon) = condition(w.current.weather_code);
@@ -172,8 +246,8 @@ pub async fn weather(place: String) -> Result<Fetched<Weather>, String> {
             .collect();
 
         Ok(Weather {
-            place: hit.name,
-            country: hit.country_code,
+            place: name,
+            country,
             temp_c: w.current.temperature_2m.round() as i64,
             feels_c: w.current.apparent_temperature.round() as i64,
             humidity: w.current.relative_humidity_2m.round() as i64,
@@ -373,7 +447,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "needs network"]
     async fn weather_returns_live_data() {
-        let r = weather("Chicago".into()).await.expect("weather");
+        let r = weather("Chicago".into(), None, None).await.expect("weather");
         println!(
             "weather: {} {}C feels {}C, {} ({} day forecast)",
             r.data.place,
@@ -391,8 +465,8 @@ mod tests {
     #[tokio::test]
     #[ignore = "needs network"]
     async fn weather_second_call_is_cached() {
-        let _ = weather("Berlin".into()).await.expect("first");
-        let second = weather("Berlin".into()).await.expect("second");
+        let _ = weather("Berlin".into(), None, None).await.expect("first");
+        let second = weather("Berlin".into(), None, None).await.expect("second");
         assert!(matches!(second.source, crate::cache::Source::Cache));
     }
 
@@ -416,6 +490,18 @@ mod tests {
             .filter(|s| coin_id(s).is_some())
             .collect();
         assert_eq!(filtered, vec!["BTC".to_string()]);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs network"]
+    async fn places_are_searchable_and_distinct() {
+        let r = places("Tehran".into(), Some("fa".into())).await.expect("places");
+        for p in &r {
+            println!("{} · {:?} · {:?} ({}, {})", p.name, p.region, p.country, p.lat, p.lon);
+        }
+        assert!(!r.is_empty());
+        let w = weather(r[0].name.clone(), Some(r[0].lat), Some(r[0].lon)).await.expect("weather");
+        assert_eq!(w.data.place, r[0].name);
     }
 
     #[test]

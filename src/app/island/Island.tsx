@@ -222,13 +222,17 @@ export default function Island() {
   const { data: battery } = usePoll(fetchBattery, 20_000, live, live ? undefined : SAMPLE_BATTERY);
   // the Weather widget's city: follow it as soon as it changes, once typing settles
   const place = useSettled(cfg.weatherPlace, 800);
-  const weatherFn = useCallback(() => fetchWeather(place ?? ""), [place]);
+  const at = cfg.weatherAt;
+  const weatherFn = useCallback(
+    () => fetchWeather(place ?? "", at?.lat, at?.lon),
+    [place, at?.lat, at?.lon],
+  );
   const { data: weatherRaw } = usePoll(
     weatherFn,
     15 * 60_000,
     live && !!place,
     live ? undefined : SAMPLE_WEATHER,
-    place,
+    at ? `${place}@${at.lat},${at.lon}` : place,
   );
   const weather = live && !place ? undefined : weatherRaw;
 

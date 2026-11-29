@@ -97,6 +97,8 @@ export interface IslandConfig {
   idle: IslandIdle;
   /** the Weather widget's place, reused so the island needs no setting of its own */
   weatherPlace: string | null;
+  /** its coordinates, when the place was picked from the city search */
+  weatherAt: { lat: number; lon: number } | null;
   focus: { focusMin: number; shortMin: number; longMin: number };
   /** null while Ask AI is switched off */
   ai: (AiTarget & { hotkey: string }) | null;

@@ -19,7 +19,7 @@ const ICONS = {
 export default function WeatherWidget({ size }: WidgetBodyProps) {
   const { temperatureUnit: unit } = useWidgetPrefs();
   const cfg = useWidgetConfig("weather");
-  const { data: wx, live, source } = useWeather(cfg.place, cfg.refreshSec);
+  const { data: wx, live, source } = useWeather(cfg.place, cfg.lat, cfg.lon, cfg.refreshSec);
 
   const tr = useT();
   const t = (c: number) => digits(unit === "C" ? c : Math.round((c * 9) / 5 + 32));

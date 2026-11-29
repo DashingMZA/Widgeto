@@ -22,11 +22,11 @@ export const SAMPLE_ASSETS: Asset[] = [
   { symbol: "SOL", name: "solana", price: 188.4, change24h: 0.8 },
 ];
 
-export function useWeather(place: string, sec = 600) {
+export function useWeather(place: string, lat: number | null, lon: number | null, sec = 600) {
   const slow = useSlowdown();
   const q = useQuery({
-    queryKey: ["weather", place],
-    queryFn: () => fetchWeather(place),
+    queryKey: ["weather", place, lat, lon],
+    queryFn: () => fetchWeather(place, lat, lon),
     enabled: isTauri(),
     refetchInterval: sec * 1000 * slow,
   });

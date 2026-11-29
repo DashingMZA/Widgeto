@@ -104,6 +104,7 @@ function islandConfig(
     hiddenTabs: st.islandHiddenTabs,
     idle: st.islandIdle,
     weatherPlace: weather.place?.trim() || null,
+    weatherAt: weather.lat != null && weather.lon != null ? { lat: weather.lat, lon: weather.lon } : null,
     focus: { focusMin: pomo.focusMin, shortMin: pomo.shortMin, longMin: pomo.longMin },
     ai: st.aiEnabled
       ? {

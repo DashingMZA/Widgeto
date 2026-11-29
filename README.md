@@ -209,7 +209,8 @@ sidecar, no port, no CORS and nothing extra to run or ship.
 
 | Command | Source |
 | ------- | ------ |
-| `weather(place)` | Open-Meteo geocoding + forecast |
+| `weather(place, lat?, lon?)` | Open-Meteo forecast (geocodes the name when no coordinates) |
+| `places(query, lang)` | Open-Meteo geocoding, for the city search |
 | `markets(symbols)` | CoinGecko simple price |
 | `system_stats()` | `sysinfo` — CPU per core, memory, disk, uptime |
 | `net_stats()` | `sysinfo` — real throughput, measured between polls |

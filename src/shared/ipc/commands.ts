@@ -35,15 +35,36 @@ export interface Markets {
   supported: string[];
 }
 
+/** A place the city search offers. */
+export interface Place {
+  id: number;
+  name: string;
+  region: string | null;
+  country: string | null;
+  countryCode: string | null;
+  lat: number;
+  lon: number;
+}
+
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw new Error("offline: data commands need the desktop app");
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<T>(cmd, args);
 }
 
-export const fetchWeather = (place: string) => call<Fetched<Weather>>("weather", { place });
+/** With coordinates the name is only a label; without, it is geocoded. */
+export const fetchWeather = (place: string, lat?: number | null, lon?: number | null) =>
+  call<Fetched<Weather>>("weather", { place, lat: lat ?? null, lon: lon ?? null });
+
+/** Places matching what has been typed so far, named in `lang` where known. */
+export const searchPlaces = (query: string, lang: "en" | "fa") =>
+  call<Place[]>("places", { query, lang });
 
 export const fetchMarkets = (symbols: string[]) => call<Fetched<Markets>>("markets", { symbols });
+
+/** Coarse location from the IP address, for "use my location". */
+export const fetchWhereami = () =>
+  call<Fetched<{ city: string | null; country: string | null; lat: number | null; lon: number | null }>>("whereami");
 
 export const fetchQuote = () => call<{ text: string; who: string }>("quote");
 

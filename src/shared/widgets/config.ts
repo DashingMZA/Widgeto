@@ -11,7 +11,20 @@ export interface QuickLink {
  */
 export const DEFAULT_CONFIG = {
   clock: { label: "AMS", showSeconds: true },
-  weather: { place: "Amsterdam", refreshSec: 600 },
+  /**
+   * `place` is the label shown; `lat`/`lon` are set when it was picked from
+   * the city search, and null for a name typed before the search existed —
+   * that one is still geocoded by name.
+   */
+  weather: {
+    place: "Amsterdam",
+    // null by default: a stored `place` from before the search would
+    // otherwise inherit Amsterdam's coordinates
+    country: null as string | null,
+    lat: null as number | null,
+    lon: null as number | null,
+    refreshSec: 600,
+  },
   system: { refreshSec: 2 },
   calendar: { sources: [] as string[], days: 14 },
   tasks: {},

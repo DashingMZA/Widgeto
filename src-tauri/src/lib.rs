@@ -242,6 +242,7 @@ pub fn run() {
             set_tray_language,
             data::weather,
             data::markets,
+            data::places,
             data::quote,
             data::whereami,
             data::data_health,
