@@ -353,7 +353,7 @@ export function FeaturesSection() {
           <Card className="md:col-span-2" icon={<Users size={18} />} title="Profiles" text="Save the desktop as Work, Focus or Gaming, and switch the whole set in one click.">
             <ProfilesDemo />
           </Card>
-          <Card className="md:col-span-4" icon={<Sparkles size={18} />} title="Make every tile yours" text="Per-widget accent colour, dark or light ground, size, transparency and refresh rate — plus settings of its own for each kind." delay={0.05}>
+          <Card className="md:col-span-4" icon={<Sparkles size={18} />} title="Make every tile yours" text="One accent colour tints every widget, or give a tile its own. Turn the opacity down for real frosted glass that blurs whatever sits behind it, and pick the ground, size and refresh rate — plus settings of its own for each kind." delay={0.05}>
             <AppearanceDemo />
           </Card>
           <Card className="md:col-span-3" icon={<PanelTop size={18} />} title="Lives in the tray" text="Close the manager and it parks in the tray. The widgets stay on the desktop, it can start with Windows, and opening it again never starts a second copy.">
