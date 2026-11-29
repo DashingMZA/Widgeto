@@ -44,18 +44,13 @@ export function useConfigChannel(kind: WidgetKind) {
   /* --------------------------------------------------------------- theme */
   const accent = cfg?.settings.accent;
   const widgetAlpha = cfg?.settings.widgetAlpha;
-  const blur = cfg?.settings.blur;
-  const lowMemory = cfg?.settings.lowMemory;
 
   useEffect(() => {
     if (accent === undefined) return;
     const r = document.documentElement.style;
     r.setProperty("--accent", accent);
     r.setProperty("--widget-alpha", String(widgetAlpha));
-    // Low-memory mode drops the blur: every translucent tile otherwise needs
-    // its own compositing layer plus a snapshot of what is behind it.
-    r.setProperty("--widget-blur", lowMemory ? "0px" : `${blur}px`);
-  }, [accent, widgetAlpha, blur, lowMemory]);
+  }, [accent, widgetAlpha]);
 
   const send = useCallback(
     async (action: ActionPayload["action"]) => {

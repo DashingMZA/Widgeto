@@ -10,9 +10,9 @@
 @layer components {
   /*
    * Widget tiles. Solid by default — the reference language is flat black and
-   * flat white, and dropping backdrop-filter also takes real GPU work off
-   * thirteen always-on windows. Blur only kicks in if the user dials the tile
-   * translucent, and Low-memory mode zeroes --widget-blur outright.
+   * flat white. A translucent tile gets its blur from the OS compositor, not
+   * from backdrop-filter: inside a transparent window that only ever sees the
+   * page's own empty background (see glass.rs).
    */
   .tile {
     border-radius: var(--radius-tile);
@@ -29,11 +29,6 @@
   .tile-light {
     background: color-mix(in srgb, var(--tile-light) calc(var(--widget-alpha) * 100%), transparent);
     color: #0a0a0b;
-  }
-
-  .tile-translucent {
-    backdrop-filter: blur(var(--widget-blur)) saturate(150%);
-    -webkit-backdrop-filter: blur(var(--widget-blur)) saturate(150%);
   }
 
   /* muted text that follows the tile's ground */

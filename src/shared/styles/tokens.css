@@ -25,7 +25,6 @@
   --accent: #ff4dd8;
   --accent-soft: rgba(255, 77, 216, 0.16);
   --widget-alpha: 1;
-  --widget-blur: 18px;
 
   /* the two tile grounds — solid, high contrast, no glass */
   --tile-dark: #0a0a0b;

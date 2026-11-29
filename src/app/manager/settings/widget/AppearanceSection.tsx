@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useApp } from "@/app/manager/store";
 import { useFrameCommit } from "@/app/manager/lib/frameCommit";
-import { lookOf } from "@/shared/widgets/kinds";
+import { lookOf, tileAccent } from "@/shared/widgets/kinds";
 import { cn } from "@/app/manager/ui";
 import type { WidgetKind } from "@/shared/types/widget";
 import { Field } from "./Field";
@@ -22,10 +22,11 @@ export function AppearanceSection({ kind }: { kind: WidgetKind }) {
   // the whole object re-rendered it on every frame of the drag.
   const accentOverride = useApp((s) => s.widgets.find((i) => i.kind === kind)?.accent);
   const themeOverride = useApp((s) => s.widgets.find((i) => i.kind === kind)?.theme);
+  const globalAccent = useApp((s) => s.settings.accent);
   const setAppearance = useApp((s) => s.setAppearance);
 
   const def = lookOf(kind);
-  const accent = accentOverride ?? def.accent;
+  const accent = tileAccent(kind, accentOverride, globalAccent);
   const theme = themeOverride ?? def.theme;
 
   /**

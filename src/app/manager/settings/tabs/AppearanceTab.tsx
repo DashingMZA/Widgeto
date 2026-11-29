@@ -28,7 +28,7 @@ export function AppearanceTab() {
       </SettingGroup>
 
       <SettingGroup title={t("Accent")}>
-        <SettingRow title={t("Accent colour")} hint={t("Tints controls, guides and dock targets.")}>
+        <SettingRow title={t("Accent colour")} hint={t("Tints your widgets, the controls and dock targets.")}>
           <div className="flex items-center gap-1.5">
             {ACCENTS.map((c) => (
               <button
@@ -66,15 +66,7 @@ export function AppearanceTab() {
               : t("Only applies when tiles are translucent.")
           }
         >
-          <div className="w-47.5">
-            <Range
-              min={0}
-              max={48}
-              value={s.blur}
-              onChange={(v) => update({ blur: v })}
-              format={(v) => `${v}px`}
-            />
-          </div>
+          <Toggle checked={s.blur} onChange={(v) => update({ blur: v })} />
         </SettingRow>
         <SettingRow title={t("Corner radius")}>
           <div className="w-47.5">

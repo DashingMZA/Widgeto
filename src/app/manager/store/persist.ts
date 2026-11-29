@@ -83,7 +83,7 @@ function coalescedStorage(): PersistStorage<Persisted> {
  */
 export const persistOptions: PersistOptions<AppState, Persisted> = {
   name: "widgeto.v3",
-  version: 3,
+  version: 4,
 
   migrate: (persisted, from) => {
     const p = (persisted ?? {}) as Persisted & { settings?: Settings };
@@ -107,6 +107,14 @@ export const persistOptions: PersistOptions<AppState, Persisted> = {
     // First-run setup arrived in v3. Anyone with saved settings already has a
     // desktop they arranged, so they skip it; only a fresh install sees it.
     if (from < 3) settings = { ...settings, onboarded: true };
+
+    // Background blur was a strength in px until v4. The blur now comes from
+    // the OS at its own strength, so only "on or off" survives: any non-zero
+    // strength means the user wanted it on.
+    if (from < 4) {
+      const old = (settings as { blur: unknown }).blur;
+      settings = { ...settings, blur: typeof old === "number" ? old > 0 : old !== false };
+    }
 
     return { ...p, settings };
   },

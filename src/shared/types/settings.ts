@@ -16,7 +16,8 @@ export type IslandIdle = "auto" | "weather" | "battery" | "date" | "none";
 export interface Settings {
   accent: string;
   widgetAlpha: number;
-  blur: number;
+  /** frosted glass behind translucent tiles; the OS sets its strength */
+  blur: boolean;
   radius: number;
   gap: number;
   margin: number;

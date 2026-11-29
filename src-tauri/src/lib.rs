@@ -1,6 +1,7 @@
 mod apps;
 mod cache;
 mod data;
+mod glass;
 mod markets;
 mod ical;
 mod ai;
@@ -263,6 +264,7 @@ pub fn run() {
             ai::ai_next_id,
             ai::clipboard_text,
             manager_open_settings,
+            glass::widget_glass,
             audio::volume_get,
             audio::volume_set,
             audio::volume_mute,
@@ -352,6 +354,15 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // a glassed widget is clipped to its tile's shape, which has to be
+            // re-cut whenever the window changes size or moves to another DPI
+            match event {
+                WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                    glass::refit(window)
+                }
+                WindowEvent::Destroyed => glass::forget(window.label()),
+                _ => {}
+            }
             // Closing the manager parks the app in the tray; the widgets stay on
             // the desktop and the app only really exits from the tray menu.
             if window.label() == "main" {

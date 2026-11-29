@@ -7,7 +7,7 @@ import type { Settings } from "@/shared/types/settings";
 export const DEFAULT_SETTINGS: Settings = {
   accent: "#ff4dd8",
   widgetAlpha: 1,
-  blur: 18,
+  blur: true,
   radius: 30,
   gap: 16,
   margin: 24,

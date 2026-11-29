@@ -10,7 +10,13 @@ export type TileTheme = "dark" | "light";
 export type TileShape = "squircle" | "circle";
 
 export interface TileLook {
+  /** the kind's own colour: its icon in the manager, and its tile's tint when `ownAccent` */
   accent: string;
+  /**
+   * Keep `accent` on the tile instead of the app-wide accent. Only where the
+   * colour carries meaning — Markets' green is "price went up".
+   */
+  ownAccent?: true;
   /** flat black or flat white ground */
   theme: TileTheme;
   /** most tiles are squircles; a couple are true circles */
@@ -35,7 +41,7 @@ export const LOOK: Record<WidgetKind, TileLook> = {
   music: { accent: PINK, theme: "dark", shape: "squircle" },
   notes: { accent: PINK, theme: "light", shape: "squircle" },
   pomodoro: { accent: PINK, theme: "dark", shape: "squircle" },
-  markets: { accent: "#3ddc84", theme: "dark", shape: "squircle" },
+  markets: { accent: "#3ddc84", ownAccent: true, theme: "dark", shape: "squircle" },
   launcher: { accent: PINK, theme: "dark", shape: "squircle" },
   network: { accent: PINK, theme: "dark", shape: "squircle" },
   pet: { accent: PINK, theme: "light", shape: "squircle" },
@@ -49,5 +55,15 @@ export const WIDGET_KINDS: WidgetKind[] = [
 ];
 
 export const lookOf = (k: WidgetKind): TileLook => LOOK[k];
+
+/**
+ * The colour a tile is tinted with: the widget's own pick if it has one, else
+ * the app-wide accent from Appearance — except for a kind whose colour means
+ * something, which keeps it.
+ */
+export function tileAccent(k: WidgetKind, own: string | undefined, global: string): string {
+  const look = LOOK[k];
+  return own ?? (look.ownAccent ? look.accent : global);
+}
 
 export const sizeOf = (_k: WidgetKind, s: SizeKey): [number, number] => TILE[s];

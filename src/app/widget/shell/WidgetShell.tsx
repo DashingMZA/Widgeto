@@ -3,12 +3,13 @@ import { Lock, LockOpen, Maximize2, X } from "lucide-react";
 import type { DockZone } from "@/shared/types/geometry";
 import type { WidgetInstance } from "@/shared/types/widget";
 import type { ActionPayload, WidgetSettings } from "@/shared/desktop/protocol";
-import { lookOf } from "@/shared/widgets/kinds";
+import { lookOf, tileAccent } from "@/shared/widgets/kinds";
 import { cx } from "@/shared/lib/cx";
 import { widgetBody } from "../bodies";
 import { PrefsContext } from "../prefs";
 import { ShellChip } from "./ShellChip";
 import { useHoverIntent } from "./useHoverIntent";
+import { useNativeGlass } from "./useNativeGlass";
 import { useT } from "../i18n";
 import { getLang, isRtl } from "@/shared/i18n/locale";
 
@@ -37,7 +38,7 @@ export function WidgetShell({
   const t = useT();
   const look = lookOf(widget.kind);
   const Body = widgetBody(widget.kind);
-  const accent = widget.accent ?? look.accent;
+  const accent = tileAccent(widget.kind, widget.accent, settings.accent);
   const theme = widget.theme ?? look.theme;
   const locked = widget.locked || settings.lockAll;
   const hover = useHoverIntent();
@@ -68,35 +69,33 @@ export function WidgetShell({
   );
 
   const circle = look.shape === "circle";
-  const translucent = settings.widgetAlpha < 0.98;
+  // Low-memory mode keeps tiles flat: no blur, as its setting promises.
+  useNativeGlass(
+    settings.widgetAlpha < 0.98 && settings.blur && !settings.lowMemory,
+    settings.radius,
+    circle,
+  );
 
   return (
     <div
       className={cx(
         "tile group h-full w-full select-none",
         theme === "dark" ? "tile-dark" : "tile-light",
-        translucent && "tile-translucent",
       )}
       style={{
         borderRadius: circle ? "50%" : settings.radius,
         cursor: locked ? "default" : dragging ? "grabbing" : "grab",
-        // lifted while carried, and pressed back down as it takes to a zone,
-        // so the magnet reads on the tile itself and not just in its path
-        transform: settings.reduceMotion
-          ? "none"
-          : docking
-            ? "scale(1.005)"
-            : dragging
-              ? "scale(1.025)"
-              : "none",
-        transition: settings.reduceMotion
-          ? "none"
-          : "transform 220ms cubic-bezier(0.22,1,0.36,1), box-shadow 220ms cubic-bezier(0.22,1,0.36,1)",
+        // Everything the shell draws stays inside the tile. The OS window is
+        // exactly the tile's size, so an outer shadow, an outer ring or a
+        // scale-up is cut off square by the window's edge and shows as sharp
+        // corners around the rounded tile. The carry and the magnet read as
+        // rings drawn on the tile's own edge instead.
+        transition: settings.reduceMotion ? "none" : "box-shadow 220ms cubic-bezier(0.22,1,0.36,1)",
         boxShadow: docking
-          ? `0 18px 44px -16px rgba(0,0,0,0.6), 0 0 0 1.5px ${accent}`
+          ? `inset 0 0 0 1.5px ${accent}`
           : dragging
-            ? "0 30px 64px -18px rgba(0,0,0,0.7)"
-            : "0 10px 26px -14px rgba(0,0,0,0.5)",
+            ? `inset 0 0 0 1px ${theme === "dark" ? "rgba(255,255,255,0.18)" : "rgba(10,10,11,0.14)"}`
+            : "none",
         // @ts-expect-error custom property
         "--accent": accent,
       }}

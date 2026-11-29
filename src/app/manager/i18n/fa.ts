@@ -211,7 +211,7 @@ export default {
   "Send test": "ارسال آزمایشی",
   "Language": "زبان",
   "System follows the Windows display language.": "«سیستم» از زبان نمایشی ویندوز پیروی می‌کند.",
-  "Tints controls, guides and dock targets.": "کنترل‌ها، راهنماها و نقاط چسباندن را رنگ می‌کند.",
+  "Tints your widgets, the controls and dock targets.": "ویجت‌ها، کنترل‌ها و نقاط چسباندن را رنگ می‌کند.",
   "Surface": "سطح",
   "Tile opacity": "کدری کاشی‌ها",
   "Below 100% the tiles turn to glass.": "زیر ۱۰۰٪ کاشی‌ها شیشه‌ای می‌شوند.",

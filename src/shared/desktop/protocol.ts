@@ -30,7 +30,7 @@ export interface WidgetSettings {
   language: Lang;
   accent: string;
   widgetAlpha: number;
-  blur: number;
+  blur: boolean;
   radius: number;
   margin: number;
   gridSize: number;
