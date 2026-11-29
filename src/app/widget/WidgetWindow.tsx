@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import type { WidgetKind } from "@/shared/types/widget";
 import type { MovedPayload } from "@/shared/desktop/protocol";
 import { DataBoundary } from "./DataBoundary";
@@ -11,7 +11,6 @@ import { WidgetShell } from "./shell/WidgetShell";
  */
 export default function WidgetWindow({ kind }: { kind: WidgetKind }) {
   const { cfg, setCfg, send } = useConfigChannel(kind);
-  const [hovered, setHovered] = useState(false);
 
   // reflect the drop locally right away; the manager is the one that persists it
   const onSettled = useCallback(
@@ -48,8 +47,6 @@ export default function WidgetWindow({ kind }: { kind: WidgetKind }) {
         onBattery={cfg.onBattery}
         dragging={dragging}
         docking={docking}
-        hovered={hovered}
-        onHover={setHovered}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

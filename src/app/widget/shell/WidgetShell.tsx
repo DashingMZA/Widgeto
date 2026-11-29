@@ -1,4 +1,4 @@
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { Lock, LockOpen, Maximize2, X } from "lucide-react";
 import type { DockZone } from "@/shared/types/geometry";
 import type { WidgetInstance } from "@/shared/types/widget";
@@ -8,6 +8,7 @@ import { cx } from "@/shared/lib/cx";
 import { widgetBody } from "../bodies";
 import { PrefsContext } from "../prefs";
 import { ShellChip } from "./ShellChip";
+import { useHoverIntent } from "./useHoverIntent";
 import { useT } from "../i18n";
 import { getLang, isRtl } from "@/shared/i18n/locale";
 
@@ -17,8 +18,6 @@ export function WidgetShell({
   onBattery,
   dragging,
   docking,
-  hovered,
-  onHover,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -29,8 +28,6 @@ export function WidgetShell({
   dragging: boolean;
   /** the zone the widget is currently being pulled into, if any */
   docking: DockZone | null;
-  hovered: boolean;
-  onHover: (v: boolean) => void;
   onPointerDown: (e: React.PointerEvent) => void;
   onPointerMove: (e: React.PointerEvent) => void;
   onPointerUp: () => void;
@@ -43,6 +40,13 @@ export function WidgetShell({
   const accent = widget.accent ?? look.accent;
   const theme = widget.theme ?? look.theme;
   const locked = widget.locked || settings.lockAll;
+  const hover = useHoverIntent();
+  const { reset } = hover;
+  // a drag hides the controls; they come back only after the pointer settles
+  useEffect(() => {
+    if (dragging) reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dragging]);
 
   const prefs = useMemo(
     () => ({
@@ -106,8 +110,7 @@ export function WidgetShell({
           onAction("cycle-size");
         }
       }}
-      onMouseEnter={() => onHover(true)}
-      onMouseLeave={() => onHover(false)}
+      {...hover.handlers}
     >
       {/* window controls keep one order in every language, like the manager's
           title bar, and sit in the corner the content does not start from */}
@@ -118,13 +121,9 @@ export function WidgetShell({
           "absolute z-20 flex items-center gap-0.5 rounded-full p-0.5 transition-all duration-150",
           theme === "dark" ? "bg-white/12 text-white" : "bg-black/8 text-black",
           circle ? "top-2 left-1/2 -translate-x-1/2" : isRtl(getLang()) ? "top-2 left-2" : "top-2 right-2",
-          // CSS hover as well as the tracked state: activating the window on a
-          // press can fire a stray mouseleave and drop the state mid-click
-          dragging
-            ? "pointer-events-none opacity-0"
-            : hovered
-              ? "pointer-events-auto opacity-100"
-              : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100",
+          // only once the pointer has settled on the tile: appearing on
+          // arrival put them over the widget's own controls mid-reach
+          !dragging && hover.shown ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
         )}
         style={{ backdropFilter: settings.lowMemory ? undefined : "blur(8px)" }}
       >
