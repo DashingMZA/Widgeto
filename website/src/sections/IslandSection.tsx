@@ -6,6 +6,7 @@ import {
   Mic,
   Music2,
   Radio,
+  ScanText,
   StickyNote,
   Timer,
   Video,
@@ -36,6 +37,7 @@ const POPS: { kind: ToastKind; label: string; icon: ReactNode }[] = [
   { kind: "track", label: "New track", icon: <Music2 size={14} /> },
   { kind: "radio", label: "Radio song", icon: <Radio size={14} /> },
   { kind: "copy", label: "Copied", icon: <ClipboardCheck size={14} /> },
+  { kind: "text", label: "Text off the screen", icon: <ScanText size={14} /> },
   { kind: "charging", label: "Charger in", icon: <Zap size={14} /> },
   { kind: "focus", label: "Focus done", icon: <Timer size={14} /> },
   { kind: "note", label: "Note captured", icon: <StickyNote size={14} /> },
@@ -47,6 +49,7 @@ const POPS: { kind: ToastKind; label: string; icon: ReactNode }[] = [
 const STATES = [
   ["Idle", "The time, plus one quiet fact: charging, low battery, or the outside temperature."],
   ["Music", "The album cover and a live equaliser tinted with the cover's own colour."],
+  ["Lyrics", "While a line is being sung the pill widens to show it. Open the island for the whole song, and click a line to jump there."],
   ["Focus timer", "A progress ring and the time left, splitting into its own bubble beside music."],
   ["Hover", "Opens into a panel: Now playing, Radio, Focus, System, Today — and Ask AI."],
   ["Radio", "Online stations from a free directory of thousands, playing on even with the island closed."],
@@ -54,6 +57,8 @@ const STATES = [
   ["Volume", "Change it from the keyboard, the mixer, or by scrolling over the island."],
   ["Privacy", "A green dot while an app uses the camera, an orange one for the microphone."],
   ["Clipboard", "A peek at what you just copied. Anything a password manager marks private stays hidden."],
+  ["Copy text", "Ctrl+Alt+T freezes the screen: drag a box over any text, even in a picture or video. It is read on your PC."],
+  ["Tuck away", "Ctrl+Alt+H folds it into a slim handle on the top edge, and brings it back."],
 ];
 
 export function IslandSection() {

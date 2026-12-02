@@ -14,6 +14,7 @@ import {
   Play,
   Radio,
   Repeat,
+  ScanText,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -34,19 +35,29 @@ import { Cover, Equalizer } from "../widgets/ui";
 /* ------------------------------------------------------------- the model -- */
 
 type Base = "idle" | "media" | "timer";
-export type ToastKind = "track" | "radio" | "copy" | "charging" | "focus" | "note" | "mic" | "camera" | "caps";
+export type ToastKind = "track" | "radio" | "copy" | "text" | "charging" | "focus" | "note" | "mic" | "camera" | "caps";
 type Tab = "music" | "radio" | "focus" | "system" | "today";
 
 /** The app's own shape table, in px. */
 const SHAPES = {
   idle: { w: 176, h: 34, r: 17 },
   media: { w: 236, h: 34, r: 17 },
+  lyrics: { w: 340, h: 34, r: 17 },
   timer: { w: 216, h: 34, r: 17 },
   volume: { w: 264, h: 38, r: 19 },
   toast: { w: 372, h: 70, r: 34 },
   expanded: { w: 468, h: 204, r: 40 },
 } as const;
 const DOT = 14;
+
+/** Made up, like the song; an empty line is an instrumental break, when the pill is the plain one again. */
+const LINES = [
+  "",
+  "Headlights painting on the dash",
+  "Radio is humming low",
+  "Every mile another flash",
+  "Of the places that we used to know",
+];
 
 export interface IslandState {
   base: Base;
@@ -127,7 +138,10 @@ export type IslandApi = ReturnType<typeof useIsland>;
 
 export function Island({ api, interactive = true }: { api: IslandApi; interactive?: boolean }) {
   const { s, set, nudgeVolume } = api;
-  const mode = s.expanded ? "expanded" : s.toast ? "toast" : s.volume !== null ? "volume" : s.base;
+  const [at, setAt] = useState(0);
+  useInterval(() => setAt((n) => (n + 1) % LINES.length), s.playing ? 3600 : null);
+  const resting = s.base === "media" && s.playing && LINES[at] ? "lyrics" : s.base;
+  const mode = s.expanded ? "expanded" : s.toast ? "toast" : s.volume !== null ? "volume" : resting;
   const dots = (s.mic ? 1 : 0) + (s.camera ? 1 : 0);
   const base = SHAPES[mode];
   const shape = { ...base, w: base.w + (mode === "expanded" || mode === "toast" ? 0 : dots * DOT) };
@@ -206,6 +220,7 @@ export function Island({ api, interactive = true }: { api: IslandApi; interactiv
         >
           {mode === "idle" && <IdleView s={s} />}
           {mode === "media" && <MediaView s={s} />}
+          {mode === "lyrics" && <LyricsView s={s} at={at} />}
           {mode === "timer" && <TimerView s={s} />}
           {mode === "volume" && <VolumeView s={s} />}
           {mode === "toast" && s.toast && <ToastView kind={s.toast} s={s} />}
@@ -280,6 +295,30 @@ function MediaView({ s }: { s: IslandState }) {
   );
 }
 
+/** The line being sung: each one rises into focus as the last one leaves upward. */
+function LyricsView({ s, at }: { s: IslandState; at: number }) {
+  return (
+    <div className="flex h-full items-center gap-2.5 pr-3.5 pl-1.5">
+      <Cover size={24} radius={8} />
+      <div className="relative h-full min-w-0 flex-1 overflow-hidden">
+        <AnimatePresence initial={false}>
+          <motion.span
+            key={at}
+            className="absolute inset-0 flex items-center justify-center text-[12.5px] font-semibold whitespace-nowrap"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.2, 0.9, 0.25, 1] } }}
+            exit={{ opacity: 0, y: -14, transition: { duration: 0.22 } }}
+          >
+            {LINES[at]}
+          </motion.span>
+        </AnimatePresence>
+      </div>
+      <Dots s={s} />
+      <Equalizer playing={s.playing} color="#a78bff" height={12} />
+    </div>
+  );
+}
+
 function TimerView({ s }: { s: IslandState }) {
   return (
     <div className="flex h-full items-center justify-between gap-2 pr-4 pl-2">
@@ -349,6 +388,12 @@ const TOASTS: Record<ToastKind, { icon: ReactNode; title: string; sub: string; t
     title: "github.com/Mxqius/Widgeto",
     sub: "Link copied",
     trailing: <Check size={18} className="text-[#60a5fa]" />,
+  },
+  text: {
+    icon: <Bubble bg="rgba(52,211,153,0.16)"><ScanText size={19} className="text-[#34d399]" /></Bubble>,
+    title: "Meet at the corner café at 6, bring the tickets",
+    sub: "Text copied",
+    trailing: <Check size={18} className="text-[#34d399]" />,
   },
   caps: {
     icon: <Bubble bg="rgba(255,255,255,0.1)"><ArrowBigUp size={20} /></Bubble>,

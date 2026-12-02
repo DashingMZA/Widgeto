@@ -28,7 +28,7 @@ export const WIDGETS: WidgetInfo[] = [
   { kind: "system", name: "System", blurb: "CPU, memory, disk and uptime read straight from your machine.", source: "machine", theme: "dark", accent: PINK, Body: SystemWidget },
   { kind: "calendar", name: "Calendar", blurb: "This week at a glance, the ISO week, and days left in the month.", source: "local", theme: "light", accent: PINK, Body: CalendarWidget },
   { kind: "tasks", name: "Tasks", blurb: "A local to-do list you can edit and clear, with a progress bar you can feel good about.", source: "local", theme: "light", accent: PINK, Body: TasksWidget },
-  { kind: "music", name: "Now Playing", blurb: "Whatever's playing in any app, or Widgeto's own radio — with its cover, a seek bar you can drag, shuffle and repeat.", source: "machine", theme: "dark", accent: PINK, Body: MusicWidget },
+  { kind: "music", name: "Now Playing", blurb: "Whatever's playing in any app, or Widgeto's own radio — with its cover, lyrics that follow along, a seek bar you can drag, shuffle and repeat.", source: "machine", theme: "dark", accent: PINK, Body: MusicWidget },
   { kind: "notes", name: "Notes", blurb: "A sticky note that keeps whatever you throw at it, offline.", source: "local", theme: "light", accent: PINK, Body: NotesWidget },
   { kind: "pomodoro", name: "Focus Timer", blurb: "Focus, short and long breaks that keep time through a restart, with a chime when a session ends.", source: "local", theme: "dark", accent: PINK, Body: PomodoroWidget },
   { kind: "markets", name: "Markets", blurb: "Crypto, gold and 18 currencies, priced in dollars, toman, rial and more, with a chart. Tap the currency to switch.", source: "live", theme: "dark", accent: "#3ddc84", Body: MarketsWidget },

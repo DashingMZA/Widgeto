@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Live, useInterval } from "../lib/live";
 import { AnimatePresence, motion } from "motion/react";
-import { Bot, Check, Command, Compass, KeyRound, Languages, Moon, PanelTop, RefreshCw, Sparkles, StickyNote, Sun, Users } from "lucide-react";
+import { Bot, Check, Command, Compass, Keyboard, KeyRound, Languages, LayoutDashboard, MicVocal, Moon, PanelTop, RefreshCw, ScanText, Sparkles, StickyNote, Sun, Users } from "lucide-react";
 import clsx from "clsx";
 import { Reveal, SectionHead } from "../components/Reveal";
 import { LogoMark } from "../components/Logo";
@@ -316,6 +316,151 @@ function TourDemo() {
   );
 }
 
+/* -------------------------------------------------------------- copy text -- */
+
+const SLIDE = ["Table for four, Friday", "Meet at the corner café at 6,", "bring the tickets", "Anna has the car keys"];
+
+function CopyTextDemo() {
+  // drag, then copied
+  const [step, setStep] = useState(0);
+  useInterval(() => setStep((s) => (s + 1) % 3), 1500);
+  return (
+    <div className="w-full">
+      <div className="relative overflow-hidden rounded-2xl bg-[#26304f] p-4 text-[14px] leading-7 text-white/45 ring-1 ring-white/10">
+        {SLIDE.map((l, i) => (
+          <div key={l} className={clsx("truncate transition-colors duration-300", step > 0 && (i === 1 || i === 2) && "text-white")}>
+            {l}
+          </div>
+        ))}
+        <motion.span
+          className="absolute top-[46px] left-2.5 border-2 border-white"
+          animate={step > 0 ? { width: 222, height: 56, opacity: 1 } : { width: 0, height: 0, opacity: 0 }}
+          transition={{ duration: step > 0 ? 0.8 : 0.15, ease: "easeInOut" }}
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <Kbd>Ctrl</Kbd>
+        <Kbd>Alt</Kbd>
+        <Kbd>T</Kbd>
+        <motion.span
+          className="ml-auto flex items-center gap-1 text-[12px] font-semibold text-[#34d399]"
+          animate={{ opacity: step === 2 ? 1 : 0 }}
+        >
+          <Check size={14} /> Text copied
+        </motion.span>
+      </div>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------- lyrics -- */
+
+const SUNG = [
+  "Windows open to the rain",
+  "Neon drifting through the glass",
+  "Nothing here will stay the same",
+  "So let the good part last",
+  "Tell it we are nearly home",
+];
+
+function LyricsDemo() {
+  const [at, setAt] = useState(1);
+  useInterval(() => setAt((n) => (n + 1) % SUNG.length), 2600);
+  return (
+    <div className="w-full space-y-1">
+      {SUNG.map((l, i) => (
+        <button
+          key={l}
+          onClick={() => setAt(i)}
+          className="block w-full truncate text-left text-[17px] font-semibold transition-colors duration-500"
+          style={{ color: i === at ? "#c9bcff" : "rgba(255,255,255,0.28)" }}
+        >
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- manager -- */
+
+const PAGES = ["Desktop", "Dynamic Island", "Appearance", "Layout", "AI", "Shortcuts", "General"];
+const ON_MAP = [
+  { x: 4, y: 8, c: "#f5f4f2" },
+  { x: 17, y: 8, c: "#2a2b30" },
+  { x: 30, y: 8, c: "#2a2b30" },
+  { x: 4, y: 36, c: "#f5f4f2" },
+  { x: 84, y: 8, c: "#ff4dd8" },
+  { x: 84, y: 36, c: "#2a2b30" },
+  { x: 84, y: 64, c: "#f5f4f2" },
+];
+
+function ManagerDemo() {
+  const [picked, setPicked] = useState(1);
+  return (
+    <div className="flex w-full overflow-hidden rounded-2xl bg-[#0d0e10] ring-1 ring-white/10">
+      <div className="hidden w-36 shrink-0 space-y-0.5 p-2 text-[12px] text-ink-400 sm:block">
+        {PAGES.map((p, i) => (
+          <div key={p} className={clsx("rounded-md px-2.5 py-1.5", i === 0 && "bg-white/[0.08] font-semibold text-white")}>
+            {p}
+          </div>
+        ))}
+      </div>
+      <div className="min-w-0 flex-1 border-white/[0.06] p-4 sm:border-l">
+        <div className="relative aspect-[16/9] w-full rounded-lg bg-gradient-to-br from-[#2b2350] to-[#14213d] ring-1 ring-white/10">
+          {ON_MAP.map((w, i) => (
+            <button
+              key={i}
+              aria-label={`Widget ${i + 1}`}
+              onClick={() => setPicked(i)}
+              className="absolute aspect-square w-[11%] rounded-[18%] transition-transform hover:scale-105"
+              style={{
+                left: `${w.x}%`,
+                top: `${w.y}%`,
+                background: w.c,
+                boxShadow: picked === i ? "0 0 0 2px #14213d, 0 0 0 4px #a08bff" : undefined,
+              }}
+            />
+          ))}
+          <span className="absolute top-[2%] left-1/2 h-[4%] w-[12%] -translate-x-1/2 rounded-full bg-black" />
+        </div>
+        <div className="mt-3 flex flex-wrap gap-1.5 text-[11.5px] font-semibold text-ink-200">
+          {["Arrange", "Dock", "Lock", "Hide all"].map((b) => (
+            <span key={b} className="rounded-md bg-white/[0.07] px-2.5 py-1">
+              {b}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------- shortcuts -- */
+
+const COMBOS = [
+  { what: "Copy text off the screen", keys: ["Ctrl", "Alt", "T"] },
+  { what: "Tuck the island", keys: ["Ctrl", "Alt", "H"] },
+  { what: "Quick capture", keys: ["Ctrl", "Shift", "N"] },
+];
+
+function ShortcutsDemo() {
+  return (
+    <div className="w-full space-y-3">
+      {COMBOS.map((c) => (
+        <div key={c.what}>
+          <div className="text-[12px] text-ink-400">{c.what}</div>
+          <div className="mt-1.5 flex gap-1.5">
+            {c.keys.map((k) => (
+              <Kbd key={k}>{k}</Kbd>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function FeaturesSection() {
   return (
     <section id="features" className="relative py-28 sm:py-36">
@@ -349,6 +494,18 @@ export function FeaturesSection() {
           </Card>
           <Card className="md:col-span-2" icon={<KeyRound size={18} />} title="Capture from anywhere" text="A global hotkey opens a quick bar. Type, hit Enter, and the note lands in your Notes widget; Ctrl+Enter makes it a task instead. Nothing is lost if the widget isn't on screen." delay={0.05}>
             <CaptureDemo />
+          </Card>
+          <Card className="md:col-span-3" icon={<ScanText size={18} />} title="Copy text off the screen" text="Press a shortcut and drag a box over any text: a picture, a video, a window that won't let you select. It is read on your PC by Windows itself, and lands on the clipboard.">
+            <CopyTextDemo />
+          </Card>
+          <Card className="md:col-span-3" icon={<MicVocal size={18} />} title="Lyrics that follow the song" text="Line by line in the island's pill, in full when you open it, and inside the Now Playing widget. Click a line in the island to jump there." delay={0.05}>
+            <LyricsDemo />
+          </Card>
+          <Card className="md:col-span-4" icon={<LayoutDashboard size={18} />} title="A manager that shows your desktop" text="Every monitor drawn to scale with your widgets where they really are. Click one for its own page, and see the island, the tiles and the layouts change as you choose them.">
+            <ManagerDemo />
+          </Card>
+          <Card className="md:col-span-2" icon={<Keyboard size={18} />} title="Shortcuts you press to set" text="Click one, press the keys, done. If another app already owns the combination, Widgeto tells you." delay={0.05}>
+            <ShortcutsDemo />
           </Card>
           <Card className="md:col-span-2" icon={<Users size={18} />} title="Profiles" text="Save the desktop as Work, Focus or Gaming, and switch the whole set in one click.">
             <ProfilesDemo />

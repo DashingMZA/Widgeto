@@ -3,6 +3,8 @@ import { Sparkles } from "lucide-react";
 const ITEMS = [
   "Each widget is its own window",
   "Dynamic Island",
+  "Lyrics that follow the song",
+  "Copy text off the screen",
   "Auto-dock & alignment guides",
   "Four auto-arrange modes",
   "Multi-monitor aware",
