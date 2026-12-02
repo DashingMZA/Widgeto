@@ -91,6 +91,8 @@ export interface Settings {
   islandIdle: IslandIdle;
   /** global shortcut that tucks the island into the top edge and back; empty disables it */
   islandTuckHotkey: string;
+  /** global shortcut that copies text from an area of the screen; empty disables it */
+  islandOcrHotkey: string;
   /** the Ask tab in the island */
   aiEnabled: boolean;
   aiProvider: AiProvider;

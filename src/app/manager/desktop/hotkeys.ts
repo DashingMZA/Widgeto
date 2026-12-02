@@ -5,7 +5,7 @@ import { isTauri } from "@/shared/lib/env";
  * rebinding one never drops another; everything left over from a previous
  * page load is cleared once, before the first binding.
  */
-export type HotkeySlot = "capture" | "ask" | "tuck";
+export type HotkeySlot = "capture" | "ask" | "tuck" | "ocr";
 
 const bound = new Map<HotkeySlot, string>();
 let cleared: Promise<void> | null = null;

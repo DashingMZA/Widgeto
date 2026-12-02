@@ -8,6 +8,7 @@ mod ai;
 mod audio;
 mod island;
 mod lyrics;
+mod ocr;
 mod playhead;
 mod radio;
 mod system;
@@ -274,6 +275,8 @@ pub fn run() {
             island::island_ready,
             island::island_hit,
             island::island_clipboard,
+            ocr::ocr_pick,
+            ocr::ocr_clipboard,
             apps::launch,
             apps::launch_icon,
             apps::installed_apps,

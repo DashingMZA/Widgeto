@@ -134,6 +134,14 @@ export async function toggleIslandTuck() {
   await emitTo(ISLAND_LABEL, ISLAND_EVT.tuck, null).catch(() => {});
 }
 
+/** The copy-text hotkey: the island lets you drag a box over text on screen. */
+async function copyScreenText() {
+  const { emitTo } = await import("@tauri-apps/api/event");
+  const st = useApp.getState().settings;
+  if (!st.island || !st.onboarded) return;
+  await emitTo(ISLAND_LABEL, ISLAND_EVT.ocr, null).catch(() => {});
+}
+
 /**
  * Tell the island a new version is ready. The update dialog lives in the
  * manager, which is usually parked in the tray, so without this nobody would
@@ -149,6 +157,10 @@ export async function announceUpdate(version: string) {
 /** (Re)bind the tuck hotkey. */
 export const bindTuckHotkey = (accelerator: string) =>
   bindHotkey("tuck", accelerator, () => void toggleIslandTuck());
+
+/** (Re)bind the copy-text hotkey. */
+export const bindOcrHotkey = (accelerator: string) =>
+  bindHotkey("ocr", accelerator, () => void copyScreenText());
 
 async function closeIsland() {
   const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");

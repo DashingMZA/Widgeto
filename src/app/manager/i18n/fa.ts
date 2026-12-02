@@ -489,6 +489,8 @@ export default {
   "Tiles": "کاشی‌ها",
   "Tints your widgets, the island and this window.": "ویجت‌ها، جزیره و همین پنجره را رنگ می‌کند.",
   "Tuck the island away": "جمع کردن جزیره",
+  "Copy text from the screen": "کپی متن از صفحه",
+  "Drag a box over any text, even in a picture or video, to copy it. Read on this PC, in the languages Windows can recognise.": "دور هر متنی، حتی در عکس یا ویدیو، کادر بکشید تا کپی شود. روی همین رایانه و به زبان‌هایی که ویندوز می‌شناسد خوانده می‌شود.",
   "Turn off": "خاموش کردن",
   "Update to the current layout": "به‌روزرسانی با چیدمان فعلی",
   "Updates and data": "به‌روزرسانی و داده‌ها",

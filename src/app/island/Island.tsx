@@ -3,7 +3,7 @@ import {
   fetchBattery, fetchNet, fetchSystem, fetchWeather,
   type BatteryStats,
 } from "@/shared/ipc/commands";
-import { ISLAND_EVT, ISLAND_SIDE_PAD, ISLAND_WINDOW, type Clip, type Privacy } from "@/shared/island/protocol";
+import { ISLAND_EVT, ISLAND_SIDE_PAD, ISLAND_WINDOW, type Clip, type FoundText, type Privacy } from "@/shared/island/protocol";
 import type { IslandAlign } from "@/shared/types/settings";
 import { isTauri } from "@/shared/lib/env";
 import { invoke, useIslandBridge, useTauriEvent, type Simulate } from "./data/bridge";
@@ -26,6 +26,7 @@ import { Expanded, TAB_ORDER, type Tab } from "./views/Expanded";
 import { ResizeHandles, useAskSize, type Size } from "./views/ResizeHandles";
 import { digits, t, useT } from "./i18n";
 import { fmtNumber } from "@/shared/i18n/format";
+import { getLang, isRtl } from "@/shared/i18n/locale";
 import { FOCUS_DONE_EVT, INBOX_EVT } from "@/shared/widgets/inbox";
 
 type Mode = "hidden" | "tucked" | "idle" | "media" | "timer" | "volume" | "toast" | "expanded";
@@ -61,6 +62,8 @@ const DOT_W = 13;
 const HUD_MS = 1400;
 /** How long the hotkey holds the island open waiting for the field to take focus. */
 const ASK_HOLD_MS = 4000;
+/** How long the open island takes to fold up, before the screen is frozen. */
+const FOLD_MS = 450;
 /** One notch of the scroll wheel over the island. */
 const WHEEL_STEP = 0.04;
 
@@ -208,7 +211,10 @@ export default function Island() {
     setExpanded(false);
   }, []);
 
-  const byPointer = clickOnly ? clicked && hover : hover && !hoverHold;
+  // a pop-out with a button is there to be pressed: resting on it must not
+  // swap it for the open island, though a click beside the button still does
+  const [offering, setOffering] = useState(false);
+  const byPointer = clickOnly ? clicked && hover : hover && !hoverHold && (!offering || clicked);
   const want = (byPointer || pinned) && !tucked;
   const openDelay = clickOnly ? 0 : cfg.openDelay;
   useEffect(() => {
@@ -243,8 +249,9 @@ export default function Island() {
   const weather = live && !place ? undefined : weatherRaw;
 
   // tucked, pop-outs wait (and go stale) instead of covering the top of the screen
-  const activities = useActivities(expanded || tucked || (fullscreen && cfg.hideInFullscreen));
-  const { push: queueActivity } = activities;
+  const activities = useActivities(expanded || tucked || (fullscreen && cfg.hideInFullscreen), hover);
+  const { push: queueActivity, dismiss } = activities;
+  useEffect(() => setOffering(!!activities.current?.action), [activities.current]);
   // ...and the handle glows briefly in the activity's colour instead
   const [ping, setPing] = useState({ n: 0, tone: "#fff" });
   const push = useCallback(
@@ -338,6 +345,11 @@ export default function Island() {
     if (allowRef.current) onFocusDone(mode);
   });
 
+  const readImage = useCallback(async () => {
+    const out = await readText("ocr_clipboard");
+    if (out) push(out);
+  }, [push]);
+
   // something new on the clipboard; the native side only watches while this is on
   const clipOn = allow && cfg.clipboard;
   useEffect(() => {
@@ -346,8 +358,37 @@ export default function Island() {
   useTauriEvent<Clip>(ISLAND_EVT.clip, (c) => {
     // copied from inside the island: its own button already said so
     if (!allowRef.current || expandedRef.current) return;
-    push(clipActivity(c));
+    push(clipActivity(c, readImage));
   });
+
+  /* ---------------------------------------------------- text off the screen */
+  // asked for, so the outcome shows whether or not pop-outs are switched on
+  const readScreen = useCallback(
+    async (fromPanel: boolean) => {
+      if (fromPanel) {
+        // fold up first, so the open panel is not in the frozen picture
+        (document.activeElement as HTMLElement | null)?.blur();
+        setClicked(false);
+        setHoverHold(true);
+        setExpanded(false);
+        await new Promise((done) => setTimeout(done, FOLD_MS));
+      }
+      const hint = t("Drag over the text to copy · Esc to cancel");
+      const out = await readText("ocr_pick", { hint, rtl: isRtl(getLang()) });
+      if (out) push(out);
+    },
+    [push],
+  );
+  useTauriEvent<null>(ISLAND_EVT.ocr, () => void readScreen(false));
+
+  // the button on the "image copied" pop-out
+  const onAction = () => {
+    const run = activities.current?.action?.run;
+    // the pointer is still here; the outcome takes this one's place
+    setHoverHold(true);
+    dismiss();
+    run?.();
+  };
 
   // a new version is out; the dialog is waiting in the manager
   useTauriEvent<string>(ISLAND_EVT.update, (version) => {
@@ -497,6 +538,7 @@ export default function Island() {
           askSignal={askSignal}
           onAskFocus={onAskFocus}
           onClose={closeAsk}
+          onReadScreen={() => void readScreen(true)}
         />
       );
       break;
@@ -509,6 +551,7 @@ export default function Island() {
       content = (
         <Toast
           a={toast!}
+          onAction={onAction}
           art={
             toast!.icon === "track"
               ? (track.art ?? toast!.art ?? null)
@@ -661,7 +704,7 @@ export default function Island() {
       </div>
 
       {simulate && import.meta.env.DEV && (
-        <DevPanel push={push} simulate={simulate} nudge={volume.nudge} openAsk={openAsk} tuck={() => setTucked(!tucked)} />
+        <DevPanel push={push} simulate={simulate} nudge={volume.nudge} openAsk={openAsk} tuck={() => setTucked(!tucked)} readImage={readImage} />
       )}
     </div>
   );
@@ -690,8 +733,8 @@ function Crossfade({ k, w, h, shift = 0, children }: {
     if (prev.current.k === k) return;
     const old = prev.current;
     setLeaving((l) => [...l.filter((x) => x.k !== old.k && x.k !== k), old]);
-    const t = setTimeout(() => setLeaving((l) => l.filter((x) => x !== old)), 160);
-    return () => clearTimeout(t);
+    // never cancelled: a second change right behind must not strand this layer
+    setTimeout(() => setLeaving((l) => l.filter((x) => x !== old)), 160);
   }, [k]);
   useLayoutEffect(() => {
     prev.current = { k, node: children, w, h, shift };
@@ -907,9 +950,11 @@ function useHitReport({ live, mode, shape, x, pairW, top, ear, scale, resizing, 
 
 const CLIP_TONE = "#38bdf8";
 const CLIP_MS = 2200;
+/** One with a button needs time to be reached. */
+const ACTION_MS = 5000;
 
 /** A copy, as a pop-out: a peek at what was copied, never more than a line. */
-function clipActivity(c: Clip): Omit<Activity, "id" | "at"> {
+function clipActivity(c: Clip, readImage: () => void): Omit<Activity, "id" | "at"> {
   const base = { icon: "copy" as const, tone: CLIP_TONE, ms: CLIP_MS };
   switch (c.kind) {
     case "files":
@@ -923,8 +968,9 @@ function clipActivity(c: Clip): Omit<Activity, "id" | "at"> {
       return {
         ...base,
         title: t("Image"),
-        subtitle: t("Copied"),
-        trailing: c.width && c.height ? `${c.width}×${c.height}` : undefined,
+        subtitle: c.width && c.height ? `${t("Copied")} · ${digits(`${c.width}×${c.height}`)}` : t("Copied"),
+        action: { label: t("Copy text"), run: readImage },
+        ms: ACTION_MS,
       };
     case "link":
       return { ...base, title: (c.text ?? "").replace(/^https?:\/\/(www\.)?/, ""), subtitle: t("Copied link") };
@@ -939,9 +985,43 @@ function clipActivity(c: Clip): Omit<Activity, "id" | "at"> {
   }
 }
 
+const TEXT_TONE = "#34d399";
+const TROUBLE_TONE = "#fbbf24";
+
+/** Why no text came back, by the word the native side uses for it. */
+const READ_TROUBLE = {
+  empty: ["No text found", "Try a larger or sharper area"],
+  "no-image": ["The image is gone", "Something else was copied since"],
+  "no-language": ["No language to read in", "Add one in Windows Settings → Language"],
+  failed: ["Couldn’t read that", "Try once more"],
+} as const;
+
+/** Ask the native side to read some text, and put the outcome in a pop-out; null when the user backed out. */
+async function readText(
+  cmd: "ocr_pick" | "ocr_clipboard",
+  args?: Record<string, unknown>,
+): Promise<Omit<Activity, "id" | "at"> | null> {
+  try {
+    const found: FoundText | null = isTauri()
+      ? await invoke<FoundText | null>(cmd, args)
+      : { preview: "Meet at the corner café at 6, bring the tickets", count: 48 };
+    if (!found) return null;
+    return {
+      icon: "text",
+      title: found.preview,
+      subtitle: found.count > 90 ? t("Text copied · {n} characters", { n: fmtNumber(found.count) }) : t("Text copied"),
+      tone: TEXT_TONE,
+    };
+  } catch (why) {
+    const [title, subtitle] = READ_TROUBLE[why as keyof typeof READ_TROUBLE] ?? READ_TROUBLE.failed;
+    return { icon: "text", title: t(title), subtitle: t(subtitle), tone: TROUBLE_TONE, trailing: "!" };
+  }
+}
+
 /** Browser-only: fire each kind of pop-out to look at it. */
-function DevPanel({ push, simulate, nudge, openAsk, tuck }: {
+function DevPanel({ push, simulate, nudge, openAsk, tuck, readImage }: {
   push: (a: Omit<Activity, "id" | "at">) => void;
+  readImage: () => void;
   simulate: Simulate;
   nudge: (d: number) => void;
   openAsk: () => void;
@@ -954,9 +1034,9 @@ function DevPanel({ push, simulate, nudge, openAsk, tuck }: {
     focus: { icon: "focus", title: "Focus session done", subtitle: "Time for a break", tone: "var(--accent)" },
     note: { icon: "note", title: "Call the bank about the card", subtitle: "Saved to Notes", tone: "#fbbf24" },
     update: { icon: "update", title: "Widgeto 0.2.0 is ready", subtitle: "Open Widgeto from the tray to install", trailing: "New", tone: "#a78bff", ms: 7000 },
-    copy: clipActivity({ kind: "text", text: "Meet at the corner café at 6, bring the tickets", count: 48, width: 0, height: 0 }),
-    files: clipActivity({ kind: "files", text: "Quarterly report.pdf", count: 3, width: 0, height: 0 }),
-    image: clipActivity({ kind: "image", text: null, count: 0, width: 1920, height: 1080 }),
+    copy: clipActivity({ kind: "text", text: "Meet at the corner café at 6, bring the tickets", count: 48, width: 0, height: 0 }, readImage),
+    files: clipActivity({ kind: "files", text: "Quarterly report.pdf", count: 3, width: 0, height: 0 }, readImage),
+    image: clipActivity({ kind: "image", text: null, count: 0, width: 1920, height: 1080 }, readImage),
   };
   return (
     <div className="island-dev">

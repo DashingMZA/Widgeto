@@ -50,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   islandHiddenTabs: [],
   islandIdle: "auto",
   islandTuckHotkey: "CommandOrControl+Alt+H",
+  islandOcrHotkey: "CommandOrControl+Alt+T",
   aiEnabled: true,
   aiProvider: "claude",
   aiModels: { claude: "claude-opus-5-5", openai: "", local: "" },

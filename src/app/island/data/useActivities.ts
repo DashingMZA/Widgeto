@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type ActivityIcon =
   | "track" | "charging" | "unplugged" | "battery" | "focus" | "break" | "note"
-  | "mic" | "camera" | "caps" | "update" | "copy" | "radio";
+  | "mic" | "camera" | "caps" | "update" | "copy" | "radio" | "text";
 
 export interface Activity {
   id: number;
@@ -15,6 +15,8 @@ export interface Activity {
   tone?: string;
   /** track activities show the cover */
   art?: string | null;
+  /** a button in place of the value on the right */
+  action?: { label: string; run: () => void };
   /** how long it stays up; defaults to a few seconds */
   ms?: number;
   at: number;
@@ -28,8 +30,9 @@ const STALE_MS = 9000;
  * The island's "live activities": brief pop-outs queued one at a time. While
  * the island is open under the pointer they wait, and if they wait too long
  * they are dropped — the expanded view is already showing the same thing.
+ * One with a button stays up for as long as the pointer is on it.
  */
-export function useActivities(paused: boolean) {
+export function useActivities(paused: boolean, hover: boolean) {
   const [queue, setQueue] = useState<Activity[]>([]);
   const [current, setCurrent] = useState<Activity | null>(null);
   const seq = useRef(0);
@@ -49,15 +52,17 @@ export function useActivities(paused: boolean) {
   }, [paused, current, queue]);
 
   // and retire it
+  const held = hover && !!current?.action;
   useEffect(() => {
     if (!current) return;
     if (paused) {
       setCurrent(null);
       return;
     }
+    if (held) return;
     const t = setTimeout(() => setCurrent(null), current.ms ?? SHOW_MS);
     return () => clearTimeout(t);
-  }, [current, paused]);
+  }, [current, paused, held]);
 
   const dismiss = useCallback(() => setCurrent(null), []);
   return { current, push, dismiss };

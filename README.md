@@ -129,6 +129,7 @@ A black pill at the top centre of your main display that grows into whatever is 
 | Volume | Change the volume from the keyboard, the mixer or by **scrolling over the island**, and it shows a live volume bar |
 | Privacy | A green dot while an app uses the camera, an orange one for the microphone, with the app's name in the open panel and a pop-out when one starts |
 | Live activity | Pops out for a few seconds on a new track, charger in or out, low battery, a finished focus session (with a soft chime), a note saved from quick capture, an app turning on the mic or camera, or Caps Lock |
+| Copy text | `Ctrl+Alt+T`, or the button in the open panel, freezes the screen so you can drag a box over any text and copy it; a copied image offers **Copy text** too. Read on your PC by Windows, in the languages Windows can recognise |
 
 Every shape change is a CSS transition driven by real spring physics baked into a `linear()`
 easing (`src/app/island/lib/spring.ts`), so the island needs no animation library. Its window is the

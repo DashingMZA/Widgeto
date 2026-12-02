@@ -115,7 +115,9 @@ fn watch(app: AppHandle) {
             let _ = win.emit_to(LABEL, "island:hover", inside);
         }
 
-        let rect = shape().lock().ok().and_then(|s| *s);
+        // while text is being picked off the screen, nothing here is hovered
+        let picking = crate::ocr::picking();
+        let rect = shape().lock().ok().and_then(|s| *s).filter(|_| !picking);
         let now_inside = match (rect, win.outer_position(), win.scale_factor(), app.cursor_position()) {
             (Some(r), Ok(origin), Ok(scale), Ok(cursor)) => {
                 let x = (cursor.x - origin.x as f64) / scale;
@@ -135,7 +137,8 @@ fn watch(app: AppHandle) {
         }
 
         tick = tick.wrapping_add(1);
-        if fullscreen.is_none() || tick % FULLSCREEN_EVERY == 0 {
+        // the picker covers the screen, but it is ours
+        if !picking && (fullscreen.is_none() || tick % FULLSCREEN_EVERY == 0) {
             let now = fullscreen_app_in_front();
             if fullscreen != Some(now) {
                 fullscreen = Some(now);
@@ -367,6 +370,10 @@ impl ClipWatch {
             Some(_) if self.pending == Some(seq) => {
                 self.seen = Some(seq);
                 self.pending = None;
+                // text read off the screen announces itself
+                if crate::ocr::is_own_copy(seq) {
+                    return None;
+                }
                 describe_clip()
             }
             Some(_) => {
@@ -389,7 +396,7 @@ fn clip_sequence() -> u32 {
 
 /// One line of at most `max` characters, whitespace squeezed.
 #[cfg(windows)]
-fn one_line(s: &str, max: usize) -> String {
+pub(crate) fn one_line(s: &str, max: usize) -> String {
     let flat = s.split_whitespace().collect::<Vec<_>>().join(" ");
     if flat.chars().count() > max {
         let mut out: String = flat.chars().take(max - 1).collect();

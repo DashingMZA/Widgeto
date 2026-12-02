@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { accentTones } from "@/app/manager/lib/accent";
 import { useApp } from "./store";
 import { useDesktopSync } from "./desktop/useDesktopSync";
-import { announceUpdate, askIsland, bindTuckHotkey, useIslandSync } from "./desktop/island";
+import { announceUpdate, askIsland, bindOcrHotkey, bindTuckHotkey, useIslandSync } from "./desktop/island";
 import { useManagerVisible } from "./useManagerVisible";
 import { useRadioHost } from "./radio/host";
 import { bindHotkey } from "./desktop/hotkeys";
@@ -106,6 +106,12 @@ export default function ManagerRuntime() {
   useEffect(() => {
     void bindTuckHotkey(islandOn ? tuckHotkey : "");
   }, [tuckHotkey, islandOn]);
+
+  // ...and the one that copies text off the screen
+  const ocrHotkey = useApp((s) => s.settings.islandOcrHotkey);
+  useEffect(() => {
+    void bindOcrHotkey(islandOn ? ocrHotkey : "");
+  }, [ocrHotkey, islandOn]);
 
   // the island's "Open settings" -> remember which tab, for when the UI mounts
   useEffect(() => {

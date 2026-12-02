@@ -475,6 +475,10 @@ body { user-select: none; cursor: default; }
 }
 .island-tuck-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.1); transform: translateY(-1px); }
 .island-tuck-btn:active { transform: translateY(-3px) scale(0.9); }
+/* beside the tuck button, close enough to read as a pair */
+.island-read-btn { margin-inline-end: -4px; }
+.island-read-btn:hover { transform: none; }
+.island-read-btn:active { transform: scale(0.9); }
 
 .island-tucked {
   position: relative;

@@ -42,6 +42,8 @@ export const ISLAND_EVT = {
   ask: "island:ask",
   /** manager or tray -> island: tuck into the top edge (true), come back (false) or toggle (null) */
   tuck: "island:tuck",
+  /** manager -> island: the copy-text-from-screen hotkey was pressed */
+  ocr: "island:ocr",
   /** manager -> island: a newer version is ready to install (payload: the version) */
   update: "island:update",
 } as const;
@@ -57,6 +59,14 @@ export interface Clip {
   /** an image's size in pixels, 0 when unknown */
   width: number;
   height: number;
+}
+
+/** Text read off the screen or out of an image; all of it is on the clipboard. */
+export interface FoundText {
+  /** one line of it */
+  preview: string;
+  /** characters in all of it */
+  count: number;
 }
 
 /** Apps using the microphone and the camera right now. */

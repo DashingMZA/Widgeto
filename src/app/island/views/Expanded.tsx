@@ -1,6 +1,6 @@
 import {
   ArrowDown, ArrowUp, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, MemoryStick, MicVocal,
-  Music, Pause, Play, Radio, Repeat, Repeat1, RotateCcw, Shuffle, SkipBack, SkipForward, Sparkles, Timer,
+  Music, Pause, Play, Radio, Repeat, Repeat1, RotateCcw, ScanText, Shuffle, SkipBack, SkipForward, Sparkles, Timer,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { BatteryStats, NetStats, SystemStats, Weather } from "@/shared/ipc/commands";
@@ -64,6 +64,8 @@ export interface ExpandedProps {
   askSignal: number;
   onAskFocus: (focused: boolean) => void;
   onClose: () => void;
+  /** drag a box over text on the screen to copy it */
+  onReadScreen: () => void;
   /** shrink the island into a handle on the top edge */
   onTuck: () => void;
 }
@@ -98,6 +100,18 @@ export function Expanded(p: ExpandedProps) {
           {fmtDate(d, { weekday: "short", day: "numeric", month: "short" })}
           <span className="mx-1.5 text-white/20">·</span>
           <span className="tabular-nums text-white/80">{clock(d, p.h24)}</span>
+          <button
+            type="button"
+            title={t("Copy text from the screen")}
+            aria-label={t("Copy text from the screen")}
+            onClick={(e) => {
+              e.stopPropagation();
+              p.onReadScreen();
+            }}
+            className="island-tuck-btn island-read-btn"
+          >
+            <ScanText size={13} />
+          </button>
           <button
             type="button"
             title={t("Tuck away (right-click the island works too)")}

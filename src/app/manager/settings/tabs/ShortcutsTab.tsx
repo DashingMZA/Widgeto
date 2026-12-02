@@ -24,6 +24,12 @@ export function ShortcutsTab() {
         >
           <HotkeyField field="islandTuckHotkey" />
         </SettingRow>
+        <SettingRow
+          title={t("Copy text from the screen")}
+          hint={t("Drag a box over any text, even in a picture or video, to copy it. Read on this PC, in the languages Windows can recognise.")}
+        >
+          <HotkeyField field="islandOcrHotkey" />
+        </SettingRow>
       </SettingGroup>
 
       <SettingGroup title={t("In this window")}>
