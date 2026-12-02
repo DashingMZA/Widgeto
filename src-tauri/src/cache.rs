@@ -27,17 +27,24 @@ fn read(key: &str) -> Option<Entry> {
     store().lock().ok()?.get(key).cloned()
 }
 
-/// Hard ceiling on how many payloads are kept. The key space is small in
-/// practice — one per weather place and per market symbol set — but there was
-/// no eviction path at all, so nothing stopped it growing.
-const MAX_ENTRIES: usize = 32;
+/// Hard ceiling on how many payloads of one kind are kept, the kind being the
+/// part of the key before its colon. Counted per kind so that an evening of
+/// songs' lyrics cannot push out the weather, which is what a tile shows when
+/// the network is gone.
+const MAX_PER_KIND: usize = 32;
+
+fn kind(key: &str) -> &str {
+    key.split(':').next().unwrap_or(key)
+}
 
 fn write(key: &str, json: String, ttl: Duration) {
     if let Ok(mut map) = store().lock() {
-        if map.len() >= MAX_ENTRIES && !map.contains_key(key) {
-            // drop whatever was fetched longest ago
+        let alike = map.keys().filter(|k| kind(k) == kind(key)).count();
+        if alike >= MAX_PER_KIND && !map.contains_key(key) {
+            // drop whatever of its kind was fetched longest ago
             if let Some(oldest) = map
                 .iter()
+                .filter(|(k, _)| kind(k) == kind(key))
                 .min_by_key(|(_, e)| e.fetched)
                 .map(|(k, _)| k.clone())
             {
@@ -116,5 +123,25 @@ where
             },
             None => Err(err),
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_kind_filling_up_leaves_the_others_alone() {
+        let ttl = Duration::from_secs(60);
+        write("test-weather:home", "1".into(), ttl);
+        for i in 0..MAX_PER_KIND * 2 {
+            write(&format!("test-lyrics:{i}"), "2".into(), ttl);
+        }
+        assert!(read("test-weather:home").is_some());
+        assert!(read(&format!("test-lyrics:{}", MAX_PER_KIND * 2 - 1)).is_some());
+        let kept = (0..MAX_PER_KIND * 2)
+            .filter(|i| read(&format!("test-lyrics:{i}")).is_some())
+            .count();
+        assert_eq!(kept, MAX_PER_KIND);
     }
 }
