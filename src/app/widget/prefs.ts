@@ -15,6 +15,7 @@ export interface WidgetPrefs {
   /** pushed by the manager so each window need not ask */
   onBattery: boolean;
   lowMemory: boolean;
+  reduceMotion: boolean;
   config: Record<string, unknown>;
 }
 
@@ -24,6 +25,7 @@ export const DEFAULT_PREFS: WidgetPrefs = {
   powerSaver: "onBattery",
   onBattery: false,
   lowMemory: false,
+  reduceMotion: false,
   config: {},
 };
 

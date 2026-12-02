@@ -9,6 +9,7 @@ import { isTauri } from "@/shared/lib/env";
 import { invoke, useIslandBridge, useTauriEvent, type Simulate } from "./data/bridge";
 import { useVolume } from "./data/useVolume";
 import { useIslandMedia } from "./data/useMedia";
+import { useIslandLyrics } from "./data/useLyrics";
 import { useIslandRadio, type RadioRemote } from "./data/useIslandRadio";
 import { useFocus, type FocusMode } from "./data/useFocus";
 import { useActivities, type Activity } from "./data/useActivities";
@@ -17,7 +18,7 @@ import { useNow, usePoll, useSettled } from "./data/usePoll";
 import { SAMPLE_BATTERY, SAMPLE_NET, SAMPLE_SYSTEM, SAMPLE_WEATHER } from "./data/sample";
 import { CALM, GROW, SETTLE } from "./lib/spring";
 import { chime } from "./lib/chime";
-import { IdleCompact, MediaCompact, PrivacyDots, RadioCompact, TimerBubble, TimerCompact, VolumeHud } from "./views/Compact";
+import { IdleCompact, LyricCompact, MediaCompact, PrivacyDots, RadioCompact, TimerBubble, TimerCompact, VolumeHud } from "./views/Compact";
 import { CAMERA_TONE, MIC_TONE } from "./views/glyphs";
 import { Toast } from "./views/Toast";
 import { TuckHandle } from "./views/TuckHandle";
@@ -48,6 +49,11 @@ const SHAPES: Record<Mode, Shape> = {
 
 /** The Radio tab opens taller: room for a row or two of stations under the controls. */
 const RADIO_OPEN: Shape = { w: 468, h: 262, r: 40 };
+
+/** The music pill while a line is being sung: room for the words between cover and bars. */
+const MEDIA_LYRICS: Shape = { w: 340, h: 34, r: 17 };
+/** Now playing with the lyrics showing: the transport moves down to make way for them. */
+const LYRICS_OPEN: Shape = { w: 468, h: 316, r: 40 };
 
 /** Extra pill width per privacy dot. */
 const DOT_W = 13;
@@ -268,6 +274,10 @@ export default function Island() {
 
   const now = useNow(1000);
 
+  // tucked away or behind a full-screen app, nobody is reading along
+  const unseen = tucked || (fullscreen && cfg.hideInFullscreen && !expanded);
+  const lyrics = useIslandLyrics(track, cfg.lyrics, !unseen);
+
   /* ---------------------------------------------------------------- volume */
   const [hud, setHud] = useState(false);
   const hudTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -397,6 +407,9 @@ export default function Island() {
                 ? "timer"
                 : "idle";
   const bubble = mode === "media" && focus.active;
+  // between lines — an intro, a solo — it is the ordinary music pill again
+  const sung = mode === "media" && !radioPill ? lyrics.line : null;
+  const lyricsOpen = mode === "expanded" && tab === "media" && lyrics.open;
 
   // the pill grows a little to make room for the privacy dots
   const camOn = privacy.camera.length > 0;
@@ -408,7 +421,11 @@ export default function Island() {
       ? TUCKED_HOVER
       : mode === "expanded" && tab === "radio"
         ? RADIO_OPEN
-        : SHAPES[mode];
+        : lyricsOpen
+          ? LYRICS_OPEN
+          : sung
+            ? MEDIA_LYRICS
+            : SHAPES[mode];
 
   // the window, in island units: everything inside is drawn at `scale`
   const scale = cfg.scale;
@@ -464,6 +481,8 @@ export default function Island() {
           now={now}
           h24={cfg.clock24h}
           track={track}
+          lyrics={lyrics}
+          calm={cfg.reduceMotion}
           radio={radio}
           focus={focus}
           battery={battery}
@@ -513,7 +532,14 @@ export default function Island() {
       );
       break;
     case "media":
-      content = radioPill ? <RadioCompact radio={radio} /> : <MediaCompact track={track} />;
+      if (sung) key = "media-lyrics";
+      content = radioPill ? (
+        <RadioCompact radio={radio} />
+      ) : sung ? (
+        <LyricCompact track={track} line={sung} />
+      ) : (
+        <MediaCompact track={track} />
+      );
       break;
     case "timer":
       content = <TimerCompact focus={focus} />;

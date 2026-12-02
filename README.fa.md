@@ -139,6 +139,7 @@ All-or-None را پیشنهاد می‌دهد؛ زیر آن، یک ردیف بر
 | `net_stats()` | `sysinfo` — توان عبوری واقعی، اندازه‌گیری‌شده بین دو نمونه‌برداری |
 | `battery_stats()` | `starship-battery` — شارژ، سلامت، زمان باقی‌مانده |
 | `media_now()` / `media_control(a)` | نشست رسانهٔ ویندوز (SMTC) |
+| `lyrics(title, artist, durationSec)` | LRCLIB، بر پایهٔ نام و مدت آهنگ |
 | `launch(target)` | یک URL، فایل، پوشه یا اجرایی را باز می‌کند |
 | `quote()` | نقل‌قول روز، قطعی برای هر روز |
 | `whereami()` | موقعیت تقریبی بر اساس IP |

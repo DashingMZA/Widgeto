@@ -29,7 +29,7 @@ export const DEFAULT_CONFIG = {
   calendar: { sources: [] as string[], days: 14 },
   tasks: {},
   /** "media" follows whatever plays on the system; "radio" is Widgeto's own player */
-  music: { refreshSec: 2, source: "media" as "media" | "radio" },
+  music: { refreshSec: 2, source: "media" as "media" | "radio", lyrics: true },
   notes: { fontSize: 12 },
   pomodoro: { focusMin: 25, shortMin: 5, longMin: 15 },
   markets: {

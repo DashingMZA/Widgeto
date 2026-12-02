@@ -46,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   islandOpenOn: "hover",
   islandOpenDelay: 70,
   islandWheelVolume: true,
+  islandLyrics: true,
   islandDefaultTab: "auto",
   islandHiddenTabs: [],
   islandIdle: "auto",

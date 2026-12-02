@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowUp, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, MemoryStick,
+  ArrowDown, ArrowUp, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, MemoryStick, MicVocal,
   Music, Pause, Play, Radio, Repeat, Repeat1, RotateCcw, Shuffle, SkipBack, SkipForward, Sparkles, Timer,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -7,11 +7,13 @@ import type { BatteryStats, NetStats, SystemStats, Weather } from "@/shared/ipc/
 import type { Privacy } from "@/shared/island/protocol";
 import { ampm, appLabel, bytesPerSec, clock, mmss } from "../lib/format";
 import type { Track } from "../data/useMedia";
+import type { IslandLyrics } from "../data/useLyrics";
 import type { Focus, FocusMode } from "../data/useFocus";
 import type { VolumeCtl } from "../data/useVolume";
 import type { AskState } from "../data/useAsk";
 import type { AiTarget } from "@/shared/ai/client";
 import type { IslandTab } from "@/shared/types/settings";
+import { LyricsView } from "@/shared/media/LyricsView";
 import { AskPanel } from "./AskPanel";
 import { RadioPanel } from "./RadioPanel";
 import type { RadioRemote } from "../data/useIslandRadio";
@@ -44,6 +46,9 @@ export interface ExpandedProps {
   now: number;
   h24: boolean;
   track: Track;
+  lyrics: IslandLyrics;
+  /** reduced motion */
+  calm: boolean;
   radio: RadioRemote;
   focus: Focus;
   battery: BatteryStats | undefined;
@@ -109,7 +114,7 @@ export function Expanded(p: ExpandedProps) {
       </header>
 
       <div key={p.tab} className="island-panel min-h-0 flex-1 pt-3">
-        {p.tab === "media" && <MediaPanel track={p.track} now={p.now} volume={p.volume} />}
+        {p.tab === "media" && <MediaPanel track={p.track} lyrics={p.lyrics} calm={p.calm} now={p.now} volume={p.volume} />}
         {p.tab === "radio" && <RadioPanel radio={p.radio} onFocusChange={p.onAskFocus} />}
         {p.tab === "focus" && <FocusPanel focus={p.focus} />}
         {p.tab === "system" && <SystemPanel system={p.system} net={p.net} battery={p.battery} />}
@@ -132,7 +137,13 @@ export function Expanded(p: ExpandedProps) {
 
 /* ---------------------------------------------------------------- media */
 
-function MediaPanel({ track, now, volume }: { track: Track; now: number; volume: VolumeCtl }) {
+function MediaPanel({ track, lyrics, calm, now, volume }: {
+  track: Track;
+  lyrics: IslandLyrics;
+  calm: boolean;
+  now: number;
+  volume: VolumeCtl;
+}) {
   const t = useT();
   const m = track.media;
   const [scrub, setScrub] = useState<number | null>(null);
@@ -174,8 +185,34 @@ function MediaPanel({ track, now, volume }: { track: Track; now: number; volume:
           <div dir="auto" className="truncate text-start text-[14px] font-bold tracking-tight text-white">{m.title}</div>
           <div dir="auto" className="truncate text-start text-[11.5px] font-medium text-white/50">{by || t("Unknown artist")}</div>
         </div>
+        {lyrics.found && (
+          <button
+            className={`island-icon-btn island-icon-sm island-toggle ${lyrics.open ? "is-on" : ""}`}
+            style={lyrics.open && track.tint ? { color: track.tint } : undefined}
+            title={lyrics.open ? t("Hide lyrics") : t("Show lyrics")}
+            aria-pressed={lyrics.open}
+            onClick={lyrics.toggle}
+          >
+            <MicVocal size={14} />
+          </button>
+        )}
         <Equalizer playing={m.playing} colour={track.tint ?? undefined} height={14} />
       </div>
+
+      {lyrics.open && lyrics.found && (
+        <LyricsView
+          key={track.key}
+          lyrics={lyrics.found}
+          index={lyrics.index}
+          tint={tint}
+          size={15}
+          calm={calm}
+          paused={!m.playing}
+          onSeek={can(m.canSeek) ? track.seek : undefined}
+          browse
+          className="island-lyrics my-1.5 min-h-0 flex-1"
+        />
+      )}
 
       {/* where it is: drag to seek, times either side */}
       {dur > 0 ? (

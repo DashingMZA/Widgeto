@@ -15,6 +15,8 @@ export default {
   "Tuck the island into the top edge": "جمع کردن جزیره در لبه‌ی بالا",
   "Nothing playing": "چیزی پخش نمی‌شود",
   "Play in Spotify, Telegram, a browser or any player": "در اسپاتیفای، تلگرام، مرورگر یا هر پخش‌کننده‌ای پخش کنید",
+  "Show lyrics": "نمایش متن آهنگ",
+  "Hide lyrics": "پنهان کردن متن آهنگ",
   "Unknown artist": "هنرمند ناشناس",
   "Seek": "جابه‌جایی",
   "Live · no timeline": "زنده · بدون خط زمانی",

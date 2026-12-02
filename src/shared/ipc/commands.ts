@@ -138,6 +138,24 @@ export const fetchMedia = () => call<MediaNow>("media_now");
 /** The current track's cover as a data URL; null when the player has none. */
 export const fetchMediaArt = () => call<string | null>("media_art");
 
+export interface LyricLine {
+  /** seconds into the track; null when the lyrics are not timed */
+  t: number | null;
+  /** empty for an instrumental break */
+  text: string;
+}
+
+export interface Lyrics {
+  synced: boolean;
+  instrumental: boolean;
+  /** empty when there are none */
+  lines: LyricLine[];
+}
+
+/** Lyrics from LRCLIB, matched by name and length. */
+export const fetchLyrics = (title: string, artist: string, durationSec: number): Promise<Lyrics> =>
+  call<Fetched<Lyrics>>("lyrics", { title, artist, durationSec });
+
 export type MediaAction = "play" | "pause" | "toggle" | "next" | "prev" | "shuffle" | "repeat";
 
 export const mediaControl = (action: MediaAction) => call<void>("media_control", { action });

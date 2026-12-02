@@ -2,15 +2,17 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Music, Pause, Play, Radio, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from "lucide-react";
 import { Scrubber } from "../ui/Scrubber";
 import { useMedia } from "../data/useLocalStats";
-import { fetchMediaArt, mediaControl, mediaSeek, type MediaAction, type MediaNow } from "@/shared/ipc/commands";
+import { fetchMediaArt, mediaControl, mediaSeek, type Lyrics, type MediaAction, type MediaNow } from "@/shared/ipc/commands";
 import { useCoverArt } from "@/shared/media/useCoverArt";
 import { usePlayhead, type MediaReading } from "@/shared/media/playhead";
+import { LyricsView } from "@/shared/media/LyricsView";
+import { useLyricIndex, useLyrics } from "@/shared/media/useLyrics";
 import { isTauri } from "@/shared/lib/env";
 import { usePageVisible } from "../lib/visibility";
 import { mmss } from "../lib/format";
 import { bySize, isSm } from "../lib/scale";
 import { TILE } from "@/shared/widgets/kinds";
-import { useWidgetConfig } from "../prefs";
+import { useWidgetConfig, useWidgetPrefs } from "../prefs";
 import { saveConfig } from "../lib/saveConfig";
 import type { WidgetBodyProps } from "./props";
 import RadioView from "./RadioView";
@@ -77,7 +79,7 @@ export default function MusicWidget({ size }: WidgetBodyProps) {
           <div className="absolute top-2.5 start-2.5 z-10">{switcher}</div>
         </>
       ) : (
-        <MediaView size={size} refreshSec={cfg.refreshSec} switcher={switcher} />
+        <MediaView size={size} refreshSec={cfg.refreshSec} lyrics={cfg.lyrics} switcher={switcher} />
       )}
     </div>
   );
@@ -94,6 +96,22 @@ const SAMPLE: MediaNow = {
   durationSec: 214,
   shuffle: false,
   repeat: "list",
+};
+const SAMPLE_LYRICS: Lyrics = {
+  synced: true,
+  instrumental: false,
+  lines: (
+    [
+      [0, ""],
+      [66, "City lights are running late"],
+      [71, "Chasing every colour home"],
+      [75, "Hold the wheel and let it wait"],
+      [79, "All the quiet miles of chrome"],
+      [84, ""],
+      [92, "Midnight never felt so wide"],
+      [97, "Stay a little on this side"],
+    ] as const
+  ).map(([t, text]) => ({ t, text })),
 };
 const SAMPLE_ART =
   "data:image/svg+xml;utf8," +
@@ -159,8 +177,9 @@ function Cover({ src, size, tint }: { src: string | null; size: number; tint: st
 function MediaView({
   size,
   refreshSec,
+  lyrics: wantLyrics,
   switcher,
-}: Pick<WidgetBodyProps, "size"> & { refreshSec: number; switcher: ReactNode }) {
+}: Pick<WidgetBodyProps, "size"> & { refreshSec: number; lyrics: boolean; switcher: ReactNode }) {
   const t = useT();
   const live = isTauri();
   const q = useMedia(refreshSec);
@@ -188,6 +207,11 @@ function MediaView({
   const now = useTicker(playing && dur > 0, tickMs);
   const pos = head.positionAt(now);
   const [scrub, setScrub] = useState<number | null>(null);
+
+  const { lowMemory, reduceMotion } = useWidgetPrefs();
+  const found = useLyrics(key, data, wantLyrics, live ? undefined : () => Promise.resolve(SAMPLE_LYRICS));
+  const visible = usePageVisible();
+  const line = useLyricIndex(found, head.positionAt, playing && visible);
 
   // the source needs a beat to report what changed — and some (Spotify) a
   // second beat — so look twice; never into an unmounted widget
@@ -278,7 +302,24 @@ function MediaView({
         <div className="self-end">{switcher}</div>
       </div>
 
-      <div className="min-h-1 flex-1" />
+      {/* the words, in the room between the two; untimed ones could not follow along */}
+      {found?.synced ? (
+        <LyricsView
+          key={key}
+          lyrics={found}
+          index={line}
+          tint={tint}
+          size={bySize(size, 11, 13, 14.5)}
+          anchor={0.5}
+          solo={small}
+          flat={lowMemory}
+          calm={reduceMotion}
+          paused={!playing}
+          className="my-1 min-h-1 flex-1"
+        />
+      ) : (
+        <div className="min-h-1 flex-1" />
+      )}
 
       {/* where it is: drag or click to seek */}
       {dur > 0 ? (

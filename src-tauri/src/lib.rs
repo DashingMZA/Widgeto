@@ -7,6 +7,7 @@ mod ical;
 mod ai;
 mod audio;
 mod island;
+mod lyrics;
 mod playhead;
 mod radio;
 mod system;
@@ -244,6 +245,7 @@ pub fn run() {
             set_startup_prefs,
             set_tray_language,
             data::weather,
+            lyrics::lyrics,
             markets::markets,
             data::places,
             data::quote,

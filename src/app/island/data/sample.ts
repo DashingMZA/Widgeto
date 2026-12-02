@@ -1,4 +1,4 @@
-import type { BatteryStats, MediaNow, NetStats, SystemStats, Volume, Weather } from "@/shared/ipc/commands";
+import type { BatteryStats, Lyrics, MediaNow, NetStats, SystemStats, Volume, Weather } from "@/shared/ipc/commands";
 
 /**
  * What the island shows outside the desktop app (`npm run dev` in a browser),
@@ -19,6 +19,30 @@ export const SAMPLE_MEDIA: MediaNow = {
   canRepeat: true,
   canNext: true,
   canPrev: true,
+};
+
+/** Made up, like the rest; covers a break, a long line and a right-to-left one. */
+export const SAMPLE_LYRICS: Lyrics = {
+  synced: true,
+  instrumental: false,
+  lines: (
+    [
+      [0, ""],
+      [52, "Headlights painting on the dash"],
+      [57, "Radio is humming low"],
+      [62, "Every mile another flash"],
+      [66, "Of the places that we used to know"],
+      [71, "And if the morning ever finds us out here past the edge of town"],
+      [77, "Tell it we are nearly home"],
+      [81, "جاده‌ی شب آرام است"],
+      [85, "Slow the engine down"],
+      [89, ""],
+      [98, "Windows open to the rain"],
+      [103, "Neon drifting through the glass"],
+      [108, "Nothing here will stay the same"],
+      [113, "So let the good part last"],
+    ] as const
+  ).map(([t, text]) => ({ t, text })),
 };
 
 export const SAMPLE_VOLUME: Volume = { level: 0.42, muted: false };

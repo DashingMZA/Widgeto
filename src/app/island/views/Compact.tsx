@@ -1,8 +1,10 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { BatteryLow, BatteryMedium, Zap } from "lucide-react";
 import type { BatteryStats, Volume, Weather } from "@/shared/ipc/commands";
 import type { IslandIdle } from "@/shared/types/settings";
 import { clock, mmss } from "../lib/format";
 import type { Track } from "../data/useMedia";
+import type { SungLine } from "../data/useLyrics";
 import type { Focus } from "../data/useFocus";
 import { Art, Equalizer, Ring } from "./parts";
 import { CAMERA_TONE, MIC_TONE, VolumeGlyph, WeatherGlyph } from "./glyphs";
@@ -85,6 +87,70 @@ export function MediaCompact({ track }: { track: Track }) {
       <Art src={track.art} size={24} radius={8} className={track.media?.playing ? "" : "opacity-60"} />
       <Equalizer playing={!!track.media?.playing} colour={track.tint ?? undefined} />
     </div>
+  );
+}
+
+/** The line being sung, between the cover and the bars. */
+export function LyricCompact({ track, line }: { track: Track; line: SungLine }) {
+  return (
+    <div dir="ltr" className="flex h-full items-center gap-2.5 pl-1.5 pr-3.5">
+      <Art src={track.art} size={24} radius={8} />
+      <LyricTicker line={line} />
+      <Equalizer playing={!!track.media?.playing} colour={track.tint ?? undefined} />
+    </div>
+  );
+}
+
+/** One line at a time: the new one rises into focus as the old one leaves upward. */
+function LyricTicker({ line }: { line: SungLine }) {
+  const [old, setOld] = useState<SungLine | null>(null);
+  const prev = useRef(line);
+  useLayoutEffect(() => {
+    if (prev.current.key === line.key) return;
+    setOld(prev.current);
+    prev.current = line;
+    const t = setTimeout(() => setOld(null), 260);
+    return () => clearTimeout(t);
+    // the line is a fresh object every render; its key says when it changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [line.key]);
+
+  return (
+    <div className="island-ticker">
+      {old && old.key !== line.key && (
+        <div key={old.key} className="island-ticker-line is-leaving" aria-hidden>
+          <Glide line={old} />
+        </div>
+      )}
+      <div key={line.key} className="island-ticker-line is-entering">
+        <Glide line={line} />
+      </div>
+    </div>
+  );
+}
+
+/** A line too long for the pill slides along while it is sung, so its end is seen too. */
+function Glide({ line }: { line: SungLine }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [over, setOver] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el?.parentElement) setOver(Math.max(0, el.offsetWidth - el.parentElement.clientWidth));
+  }, [line.text]);
+  return (
+    <span
+      ref={ref}
+      dir={line.dir}
+      className={over > 0 ? "island-glide is-over" : "island-glide"}
+      style={{
+        ["--over" as string]: `${line.dir === "rtl" ? over : -over}px`,
+        // linger on the start and on the end
+        animationDuration: `${line.seconds * 0.6}s`,
+        animationDelay: `${line.seconds * 0.2}s`,
+      }}
+    >
+      {line.text}
+    </span>
   );
 }
 

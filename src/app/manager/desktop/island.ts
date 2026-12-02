@@ -100,6 +100,7 @@ function islandConfig(
     openOn: st.islandOpenOn,
     openDelay: st.islandOpenDelay,
     wheelVolume: st.islandWheelVolume,
+    lyrics: st.islandLyrics,
     defaultTab: st.islandDefaultTab,
     hiddenTabs: st.islandHiddenTabs,
     idle: st.islandIdle,

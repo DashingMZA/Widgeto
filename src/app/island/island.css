@@ -2,6 +2,7 @@
 @import "../../shared/styles/fonts.css";
 @import "../../shared/styles/tokens.css";
 @import "../../shared/styles/base.css";
+@import "../../shared/styles/lyrics.css";
 
 @source "../../shared";
 @source "../../app/island";
@@ -190,6 +191,52 @@ body { user-select: none; cursor: default; }
   50%  { transform: scaleY(0.9); }
   100% { transform: scaleY(0.45); }
 }
+
+/* --------------------------------------------------------------- lyrics -- */
+
+/* the music pill's words: one line, fading out at the ends when it is too long */
+.island-ticker {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent);
+}
+.island-ticker-line {
+  position: absolute;
+  inset: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.island-ticker-line.is-entering { animation: island-line-in 420ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.island-ticker-line.is-leaving { animation: island-line-out 240ms cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes island-line-in {
+  from { opacity: 0; filter: blur(6px); transform: translateY(14px) scale(0.94); }
+  to   { opacity: 1; filter: blur(0); transform: none; }
+}
+@keyframes island-line-out {
+  from { opacity: 1; filter: blur(0); transform: none; }
+  to   { opacity: 0; filter: blur(6px); transform: translateY(-14px) scale(0.94); }
+}
+.island-glide {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.95);
+}
+/* a right-to-left line starts from its own end of the pill */
+.island-ticker-line:has(> .island-glide.is-over) { justify-content: flex-start; }
+.island-ticker-line:has(> .island-glide.is-over[dir="rtl"]) { justify-content: flex-end; }
+.island-glide.is-over { animation: island-glide 3s cubic-bezier(0.4, 0, 0.6, 1) both; }
+@keyframes island-glide {
+  from { transform: none; }
+  to   { transform: translateX(var(--over)); }
+}
+/* the open panel's words arrive a beat after the panel has made room */
+.island-lyrics { animation: island-panel 420ms cubic-bezier(0.2, 0.9, 0.25, 1) 90ms both; }
 
 /* ------------------------------------------------------------- controls -- */
 
@@ -495,11 +542,14 @@ body { user-select: none; cursor: default; }
 [data-reduce] .island-tucked::before { opacity: 0.3; }
 [data-reduce] .island-layer.is-entering,
 [data-reduce] .island-layer.is-leaving,
-[data-reduce] .island-panel { animation-duration: 1ms; }
+[data-reduce] .island-panel,
+[data-reduce] .island-ticker-line,
+[data-reduce] .island-lyrics { animation-duration: 1ms; }
 [data-reduce] .island-eq i { animation: none; transform: scaleY(0.6); }
 [data-reduce] .island-privacy-dot { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .island-layer.is-entering, .island-layer.is-leaving, .island-panel { animation-duration: 1ms; }
+  .island-layer.is-entering, .island-layer.is-leaving, .island-panel,
+  .island-ticker-line, .island-lyrics { animation-duration: 1ms; }
   .island-eq i { animation: none; transform: scaleY(0.6); }
   [data-tuck] .island-shape, [data-tuck] .island-ears, .island-grip, .island-tucked::before { animation: none; }
 }

@@ -91,6 +91,8 @@ export interface IslandConfig {
   openOn: "hover" | "click";
   openDelay: number;
   wheelVolume: boolean;
+  /** lyrics in the music pill and the Now playing tab */
+  lyrics: boolean;
   defaultTab: "auto" | IslandTab;
   /** tabs the user switched off; Ask is governed by `ai` */
   hiddenTabs: IslandTab[];

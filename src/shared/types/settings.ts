@@ -83,6 +83,8 @@ export interface Settings {
   islandOpenDelay: number;
   /** scroll over the island to change the volume */
   islandWheelVolume: boolean;
+  /** look up lyrics for what is playing and show them in the island */
+  islandLyrics: boolean;
   /** the tab it opens on; "auto" follows what is going on */
   islandDefaultTab: "auto" | IslandTab;
   /** tabs switched off (Ask follows `aiEnabled` instead) */

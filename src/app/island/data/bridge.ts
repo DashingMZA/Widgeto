@@ -24,6 +24,7 @@ export const DEFAULT_ISLAND_CONFIG: IslandConfig = {
   openOn: "hover",
   openDelay: 70,
   wheelVolume: true,
+  lyrics: true,
   defaultTab: "auto",
   hiddenTabs: [],
   idle: "auto",
