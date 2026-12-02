@@ -17,6 +17,9 @@ export interface Applied {
   size: string;
   layer: string;
   display: number;
+  /** where that display's area was, which the position is relative to */
+  ox: number;
+  oy: number;
 }
 export const applied = new Map<WidgetKind, Applied>();
 

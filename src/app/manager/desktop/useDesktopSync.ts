@@ -40,6 +40,7 @@ export function useDesktopSync() {
   const widgets = useApp((s) => s.widgets);
   const layer = useApp((s) => s.settings.layer);
   const onboarded = useApp((s) => s.settings.onboarded);
+  const areas = useApp((s) => s.areas);
   const setAreas = useApp((s) => s.setAreas);
 
   // Reconciliation only cares about these fields — not every settings tweak.
@@ -52,8 +53,11 @@ export function useDesktopSync() {
           w.open ? `${w.kind}:${Math.round(w.x)}:${Math.round(w.y)}:${w.size}:${w.display}` : "",
         )
         .filter(Boolean)
-        .join("|") + `#${layer}#${onboarded}`,
-    [widgets, layer, onboarded],
+        .join("|") +
+      // positions are relative to their display, so a display that moves (or
+      // is only now known) moves its widgets too
+      `#${areas.map((a) => `${a.x}:${a.y}`).join("|")}#${layer}#${onboarded}`,
+    [widgets, areas, layer, onboarded],
   );
 
   /* -------------------------------------------------- monitors --------- */
@@ -96,6 +100,11 @@ export function useDesktopSync() {
             a.x = Math.round(x);
             a.y = Math.round(y);
             a.display = display;
+            const area = useApp.getState().areas[display];
+            if (area) {
+              a.ox = area.x;
+              a.oy = area.y;
+            }
           }
           const st = useApp.getState();
           if (st.widgets.find((w) => w.kind === kind)?.display !== display) {
@@ -130,13 +139,13 @@ export function useDesktopSync() {
 
   /* ------------------------------------------- outbound reconciliation -
    * Runs strictly one at a time. Creating a webview window takes a moment, so
-   * a re-render mid-flight must not abort the pass — it queues another one.  */
+   * a re-render mid-flight must not abort the pass — it queues another one,
+   * which reads the store afresh whichever render asked for it.             */
   const running = useRef(false);
   const pending = useRef(false);
 
   useEffect(() => {
     if (!isTauri()) return;
-    let cancelled = false;
 
     const pass = async () => {
       if (running.current) {
@@ -147,7 +156,6 @@ export function useDesktopSync() {
       try {
         do {
           pending.current = false;
-          if (cancelled) return;
           await reconcile(applied);
         } while (pending.current);
       } finally {
@@ -156,10 +164,12 @@ export function useDesktopSync() {
     };
 
     void pass();
-    return () => {
-      cancelled = true;
-    };
   }, [signature]);
+
+  // a widget keeps its drag inside the areas it was told about
+  useEffect(() => {
+    if (isTauri()) void broadcastAll();
+  }, [areas]);
 
   /* ------------------------------- one battery read for the whole app -- */
   const powerSaver = useApp((s) => s.settings.powerSaver);
@@ -255,7 +265,15 @@ async function reconcile(applied: Map<WidgetKind, Applied>) {
 
     if (!prev) {
       // reserve the slot before awaiting so a queued pass cannot double-create
-      applied.set(w.kind, { x, y, size: w.size, layer: settings.layer, display: w.display });
+      applied.set(w.kind, {
+        x,
+        y,
+        size: w.size,
+        layer: settings.layer,
+        display: w.display,
+        ox: area.x,
+        oy: area.y,
+      });
       await openWidgetWindow({ ...w, x: screenX, y: screenY }, settings.layer === "desktop");
       await moveWidgetWindow(w.kind, screenX, screenY);
       await applyLayer(w.kind, settings.layer);
@@ -268,16 +286,19 @@ async function reconcile(applied: Map<WidgetKind, Applied>) {
       prev.size = w.size;
       touched.push(w.kind);
     }
-    if (prev.x !== x || prev.y !== y || prev.display !== w.display) {
+    const shifted = prev.ox !== area.x || prev.oy !== area.y;
+    if (prev.x !== x || prev.y !== y || prev.display !== w.display || shifted) {
       // deliberately not awaited: every widget a redock touched should glide at
       // the same time, not queue up behind the one before it
-      const glide = !settings.reduceMotion && prev.display === w.display;
+      const glide = !settings.reduceMotion && prev.display === w.display && !shifted;
       const move = moveWidgetWindow(w.kind, screenX, screenY, glide);
       if (!glide) await move;
       else void move.catch(() => {});
       prev.x = x;
       prev.y = y;
       prev.display = w.display;
+      prev.ox = area.x;
+      prev.oy = area.y;
       touched.push(w.kind);
     }
     if (prev.layer !== settings.layer) {
