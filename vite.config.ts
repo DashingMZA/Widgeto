@@ -64,10 +64,10 @@ export default defineConfig({
   resolve: { alias: { "@": at("./src") } },
   clearScreen: false,
   server: {
-    port: 7420,
+    port: 5188,
     strictPort: true,
     host: host || false,
-    hmr: host ? { protocol: "ws", host, port: 7421 } : undefined,
+    hmr: host ? { protocol: "ws", host, port: 5189 } : undefined,
     watch: { ignored: ["**/src-tauri/**"] },
   },
   envPrefix: ["VITE_", "TAURI_ENV_*"],
