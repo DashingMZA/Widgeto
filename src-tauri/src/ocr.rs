@@ -410,6 +410,8 @@ mod native {
         /// the finished selection
         picked: Cell<Option<RECT>>,
         closing: Cell<bool>,
+        /// closed because another app was brought to the front
+        left: Cell<bool>,
         hint: Vec<u16>,
         rtl: bool,
         /// the monitor the pointer was on, which shows the hint
@@ -559,6 +561,7 @@ mod native {
                 to: Cell::new(POINT::default()),
                 picked: Cell::new(None),
                 closing: Cell::new(false),
+                left: Cell::new(false),
                 hint: HSTRING::from(hint).to_vec(),
                 rtl,
                 home: RECT { left: m.left - x, top: m.top - y, right: m.right - x, bottom: m.bottom - y },
@@ -596,8 +599,9 @@ mod native {
             while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
                 DispatchMessageW(&msg);
             }
-            // hand the keyboard back to whatever was being used
-            if !before.is_invalid() {
+            // hand the keyboard back to whatever was being used, unless the
+            // user has already moved on to something else
+            if !before.is_invalid() && !overlay.left.get() {
                 let _ = SetForegroundWindow(before);
             }
 
@@ -654,7 +658,13 @@ mod native {
             WM_RBUTTONUP | WM_DISPLAYCHANGE => overlay.close(hwnd),
             WM_KEYDOWN if wp.0 == VK_ESCAPE.0 as usize => overlay.close(hwnd),
             // switched to another app
-            WM_ACTIVATE if wp.0 & 0xffff == WA_INACTIVE as usize => overlay.close(hwnd),
+            WM_ACTIVATE if wp.0 & 0xffff == WA_INACTIVE as usize => {
+                // closing the window sends this too
+                if !overlay.closing.get() {
+                    overlay.left.set(true);
+                }
+                overlay.close(hwnd);
+            }
             // letting go of the hotkey's Alt must not open a window menu
             WM_SYSKEYDOWN | WM_SYSKEYUP => {}
             // the frozen picture stays at the size it was taken
