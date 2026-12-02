@@ -215,7 +215,9 @@ export default function Island() {
   // swap it for the open island, though a click beside the button still does
   const [offering, setOffering] = useState(false);
   const byPointer = clickOnly ? clicked && hover : hover && !hoverHold && (!offering || clicked);
-  const want = (byPointer || pinned) && !tucked;
+  // folded out of the way while text is picked off the screen
+  const [picking, setPicking] = useState(false);
+  const want = (byPointer || pinned) && !tucked && !picking;
   const openDelay = clickOnly ? 0 : cfg.openDelay;
   useEffect(() => {
     const t = setTimeout(() => setExpanded(want), want ? openDelay : CLOSE_DELAY);
@@ -370,11 +372,13 @@ export default function Island() {
         (document.activeElement as HTMLElement | null)?.blur();
         setClicked(false);
         setHoverHold(true);
+        setPicking(true);
         setExpanded(false);
         await new Promise((done) => setTimeout(done, FOLD_MS));
       }
       const hint = t("Drag over the text to copy · Esc to cancel");
       const out = await readText("ocr_pick", { hint, rtl: isRtl(getLang()) });
+      setPicking(false);
       if (out) push(out);
     },
     [push],
