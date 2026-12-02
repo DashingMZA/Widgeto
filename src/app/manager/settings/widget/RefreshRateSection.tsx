@@ -18,7 +18,7 @@ export function RefreshRateSection({ kind }: { kind: WidgetKind }) {
 
   return (
     <Field label={t("Refresh every")} hint={t("Slower means less background work.")}>
-      <div className="w-40">
+      <div className="w-38">
         <Range
           min={bounds.min}
           max={bounds.max}

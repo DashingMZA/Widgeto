@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, KeyRound, LoaderCircle, RefreshCw } from "lucide-react";
-import { Segmented, SettingGroup, SettingRow, Toggle } from "@/app/manager/ui";
+import { Page, Segmented, SettingGroup, SettingRow, Toggle } from "@/app/manager/ui";
+import { PageIcon } from "@/app/manager/settings/PageIcon";
 import { useApp } from "@/app/manager/store";
 import {
   AI_PROVIDERS,
@@ -12,7 +13,6 @@ import {
   type AiProvider,
 } from "@/shared/ai/client";
 import { isTauri } from "@/shared/lib/env";
-import { HotkeyField } from "../controls/HotkeyField";
 import { useT } from "@/app/manager/i18n";
 
 const LOCAL_PRESETS = [
@@ -37,23 +37,24 @@ export function AiTab() {
   const info = AI_PROVIDERS[provider];
 
   return (
-    <>
-      <SettingGroup title={t("Ask AI")}>
+    <Page
+      icon={<PageIcon id="ai" size={34} vivid />}
+      title={t("Ask AI")}
+      blurb={t("Ask Claude, OpenAI or a local model from the island. Keys stay in Windows Credential Manager.")}
+    >
+      <SettingGroup title={t("Island")}>
         <SettingRow
           title={t("Ask from the island")}
           hint={t("Adds an Ask tab to the Dynamic Island: questions, and quick actions on what you copied.")}
         >
-          <Toggle checked={s.aiEnabled} onChange={(v) => update({ aiEnabled: v })} />
-        </SettingRow>
-        <SettingRow title={t("Ask hotkey")} hint={t("Opens the island on its Ask tab, ready to type.")}>
-          <HotkeyField field="aiHotkey" />
+          <Toggle checked={s.aiEnabled} onChange={(v) => update({ aiEnabled: v })} label={t("Ask from the island")} />
         </SettingRow>
       </SettingGroup>
 
       <SettingGroup title={t("Model")}>
-        <SettingRow title={t("Provider")} hint={t(PROVIDER_HINT[provider])}>
+        <SettingRow stack title={t("Provider")} hint={t(PROVIDER_HINT[provider])}>
           <Segmented<AiProvider>
-            layoutId="ai-provider"
+            label={t("Provider")}
             value={provider}
             onChange={(v) => update({ aiProvider: v })}
             options={[
@@ -69,7 +70,7 @@ export function AiTab() {
         <ModelRow key={`m-${provider}`} provider={provider} />
         <TestRow />
       </SettingGroup>
-    </>
+    </Page>
   );
 }
 
@@ -91,6 +92,7 @@ function BaseUrlRow({ provider }: { provider: "openai" | "local" }) {
 
   return (
     <SettingRow
+      stack
       title={t("Endpoint")}
       hint={provider === "local" ? t("Where your local server listens.") : t("The base URL, ending in /v1.")}
     >
@@ -99,8 +101,8 @@ function BaseUrlRow({ provider }: { provider: "openai" | "local" }) {
           LOCAL_PRESETS.map((p) => (
             <button
               key={p.label}
-              className="chip transition-colors hover:text-white"
-              style={saved === p.url ? { color: "var(--accent)" } : undefined}
+              className="btn"
+              data-selected={saved === p.url}
               onClick={() => commit(p.url)}
             >
               {p.label}
@@ -108,7 +110,7 @@ function BaseUrlRow({ provider }: { provider: "openai" | "local" }) {
           ))}
         <input
           dir="ltr"
-          className="field h-8 w-55 font-mono text-[11.5px]"
+          className="field w-60 font-mono text-[11.5px]"
           value={draft}
           spellCheck={false}
           onChange={(e) => setDraft(e.target.value)}
@@ -155,6 +157,7 @@ function KeyRow({ provider }: { provider: AiProvider }) {
 
   return (
     <SettingRow
+      stack
       title={t("API key")}
       hint={
         error ??
@@ -165,7 +168,7 @@ function KeyRow({ provider }: { provider: AiProvider }) {
     >
       {stored && !editing ? (
         <div className="flex items-center gap-2">
-          <span className="flex items-center gap-1 text-[11.5px] font-semibold" style={{ color: "#3ddc84" }}>
+          <span className="flex items-center gap-1 text-[11.5px] text-ink-300">
             <Check size={12} /> {t("saved")}
           </span>
           <button className="btn" onClick={() => setEditing(true)}>
@@ -184,14 +187,14 @@ function KeyRow({ provider }: { provider: AiProvider }) {
               dir="ltr"
               autoComplete="off"
               spellCheck={false}
-              className="field h-8 w-52.5 ps-7 font-mono text-[12px]"
+              className="field w-60 ps-7.5 font-mono"
               placeholder={provider === "claude" ? "sk-ant-…" : "sk-…"}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void save()}
             />
           </div>
-          <button className="btn" disabled={!draft.trim()} onClick={() => void save()}>
+          <button className="btn btn-primary" disabled={!draft.trim()} onClick={() => void save()}>
             {t("Save")}
           </button>
           {editing && (
@@ -251,11 +254,11 @@ function ModelRow({ provider }: { provider: AiProvider }) {
         : t("The model id, e.g. gpt-5 or an OpenRouter id."));
 
   return (
-    <SettingRow title={t("Model")} hint={hint}>
+    <SettingRow stack title={t("Model")} hint={hint}>
       <div className="flex items-center gap-1.5">
         <input
           dir="ltr"
-          className="field h-8 w-52.5 font-mono text-[12px]"
+          className="field w-60 font-mono"
           list={`ai-models-${provider}`}
           value={draft}
           spellCheck={false}
@@ -325,11 +328,11 @@ function TestRow() {
     >
       <div className="flex items-center gap-2">
         {state === "ok" && (
-          <span className="text-[11.5px] font-semibold" style={{ color: "#3ddc84" }}>
+          <span className="text-[11.5px] text-ink-300">
             {t("connected")}
           </span>
         )}
-        {state === "error" && <span className="text-[11.5px] font-semibold text-red-300">{t("failed")}</span>}
+        {state === "error" && <span className="text-[11.5px] text-[#f3a6a0]">{t("failed")}</span>}
         <button className="btn gap-1.5" onClick={() => void run()} disabled={state === "running"}>
           {state === "running" && <LoaderCircle size={13} className="animate-spin" />}
           {t("Send test")}

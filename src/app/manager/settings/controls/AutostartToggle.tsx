@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { Toggle } from "@/app/manager/ui";
 import { useApp } from "@/app/manager/store";
 import { isAutostartEnabled, setAutostart } from "@/app/manager/desktop/startup";
+import { useT } from "@/app/manager/i18n";
 
 /**
  * Reads the real OS registration rather than our own setting — it can be
  * revoked outside the app, and showing a stale "on" would be a lie.
  */
 export function AutostartToggle() {
+  const t = useT();
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const update = useApp((st) => st.update);
@@ -25,6 +27,7 @@ export function AutostartToggle() {
   return (
     <Toggle
       checked={on}
+      label={t("Launch at login")}
       onChange={async (v) => {
         if (busy) return;
         setBusy(true);

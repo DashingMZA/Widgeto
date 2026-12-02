@@ -15,7 +15,7 @@ export function ClockPanel({ kind }: { kind: WidgetKind }) {
     <>
       <Field label={t("Label")} hint={t("Small caption under the dial.")}>
         <input
-          className="field h-7 w-28 text-[12px]"
+          className="field w-28"
           value={c.label}
           maxLength={6}
           onChange={(e) => setConfig(kind, { label: e.target.value })}

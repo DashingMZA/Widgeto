@@ -29,7 +29,6 @@ export interface Settings {
   autoArrange: boolean;
   arrangeMode: ArrangeMode;
   lockAll: boolean;
-  showGrid: boolean;
   /** where widget windows sit in the z-order of the desktop */
   layer: "desktop" | "normal" | "top";
   managerAlwaysOnTop: boolean;
@@ -105,7 +104,6 @@ export interface Settings {
   language: LangSetting;
   clock24h: boolean;
   temperatureUnit: "C" | "F";
-  wallpaper: string;
   /** check GitHub Releases for a newer version shortly after startup */
   autoUpdateEnabled: boolean;
   /** version the user chose to skip; suppresses the background prompt for it */

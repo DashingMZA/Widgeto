@@ -22,9 +22,10 @@ export function LowMemoryToggle() {
 
   return (
     <div className="flex items-center gap-2">
-      {pending && <span className="text-[11px] font-semibold text-ink-400">{t("restart to finish")}</span>}
+      {pending && <span className="text-[11.5px] text-ink-400">{t("restart to finish")}</span>}
       <Toggle
         checked={on}
+        label={t("Low-memory mode")}
         onChange={(v) => {
           update({ lowMemory: v });
           void setLowMemory(v);

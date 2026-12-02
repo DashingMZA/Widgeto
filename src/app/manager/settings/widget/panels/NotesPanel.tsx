@@ -13,7 +13,7 @@ export function NotesPanel({ kind }: { kind: WidgetKind }) {
 
   return (
     <Field label={t("Text size")}>
-      <div className="w-40">
+      <div className="w-38">
         <Range
           min={10}
           max={18}

@@ -110,18 +110,18 @@ export function AppPicker({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-980 bg-black/60 backdrop-blur-sm" />
+        <Dialog.Backdrop className="fixed inset-0 z-980 bg-black/60" />
         <Dialog.Popup
           className="popup fixed top-1/2 left-1/2 z-990 flex max-h-[80vh] w-105 -translate-x-1/2
-                     -translate-y-1/2 flex-col rounded-2xl border border-white/8 bg-ink-850/95 p-4
-                     backdrop-blur-xl shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] outline-none"
+                     -translate-y-1/2 flex-col rounded-xl border border-white/10 bg-ink-850 p-4
+                     shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] outline-none"
         >
-          <Dialog.Title className="text-[15px] font-semibold text-white">{t("Add apps")}</Dialog.Title>
+          <Dialog.Title className="heading text-[14px]">{t("Add apps")}</Dialog.Title>
           <Dialog.Description className="mt-0.5 text-[11.5px] text-ink-500">
             {t("Everything in your Start menu, Store apps included.")}
           </Dialog.Description>
 
-          <label className="field mt-3 flex h-8 items-center gap-2 text-[12.5px]">
+          <label className="field mt-3 flex items-center gap-2">
             <Search size={13} className="shrink-0 text-ink-500" />
             <input
               autoFocus
@@ -138,7 +138,7 @@ export function AppPicker({
             />
           </label>
 
-          <div className="mt-2 min-h-40 flex-1 overflow-y-auto rounded-xl border border-white/6 bg-black/15 p-1">
+          <div className="mt-2 min-h-40 flex-1 overflow-y-auto rounded-lg bg-black/22 p-1">
             {apps === null ? (
               <div className="px-3 py-6 text-center text-[12px] text-ink-500">{t("Looking for your apps…")}</div>
             ) : shown.length === 0 ? (
@@ -155,7 +155,7 @@ export function AppPicker({
                     disabled={added}
                     onClick={() => toggle(a)}
                     className={cn(
-                      "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start text-[12.5px] transition-colors",
+                      "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-start text-[12px] transition-colors",
                       added ? "cursor-default opacity-45" : "hover:bg-white/6",
                       on && "bg-white/8",
                     )}
@@ -170,9 +170,8 @@ export function AppPicker({
                       <span
                         className={cn(
                           "grid size-4 shrink-0 place-items-center rounded-[5px] border transition-colors",
-                          on ? "border-transparent text-black" : "border-white/20",
+                          on ? "border-transparent bg-accent text-on-accent" : "border-white/20",
                         )}
-                        style={on ? { background: "var(--accent)" } : undefined}
                       >
                         {on && <Check size={11} strokeWidth={3} />}
                       </span>
@@ -186,8 +185,7 @@ export function AppPicker({
           <div className="mt-3 flex items-center justify-end gap-2">
             <Dialog.Close className="btn">{t("Cancel")}</Dialog.Close>
             <button
-              className="btn font-semibold text-black disabled:opacity-40"
-              style={{ background: "var(--accent)" }}
+              className="btn btn-primary"
               disabled={picked.size === 0}
               onClick={confirm}
             >

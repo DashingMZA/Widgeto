@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { accentTones } from "@/app/manager/lib/accent";
 import { useApp } from "./store";
 import { useDesktopSync } from "./desktop/useDesktopSync";
 import { announceUpdate, askIsland, bindTuckHotkey, useIslandSync } from "./desktop/island";
@@ -40,7 +41,11 @@ export default function ManagerRuntime() {
   useEffect(() => {
     const r = document.documentElement.style;
     r.setProperty("--accent", accent);
-    r.setProperty("--accent-soft", `color-mix(in srgb, ${accent} 18%, transparent)`);
+    const tones = accentTones(accent);
+    r.setProperty("--accent-fill", tones.fill);
+    r.setProperty("--accent-on", tones.on);
+    r.setProperty("--accent-text", tones.text);
+    r.setProperty("--accent-soft", `color-mix(in srgb, ${tones.fill} 18%, transparent)`);
   }, [accent]);
 
   useEffect(() => {

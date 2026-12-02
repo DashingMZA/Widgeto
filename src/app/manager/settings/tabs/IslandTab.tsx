@@ -1,24 +1,45 @@
-import { CalendarDays, Gauge, Music, Radio, RotateCcw, Sparkles, Timer } from "lucide-react";
-import { Picker, Range, Segmented, SettingGroup, SettingRow, Toggle, cn } from "@/app/manager/ui";
+import { Check, RotateCcw } from "lucide-react";
+import {
+  Choices,
+  Page,
+  Picker,
+  Range,
+  Segmented,
+  SettingGroup,
+  SettingRow,
+  Slot,
+  Toggle,
+  cn,
+} from "@/app/manager/ui";
+import { PageIcon } from "@/app/manager/settings/PageIcon";
 import { useApp, DEFAULT_SETTINGS } from "@/app/manager/store";
 import type { IslandAlign, IslandIdle, IslandStyle, IslandTab as Tab, Settings } from "@/shared/types/settings";
-import { HotkeyField } from "../controls/HotkeyField";
+import { ISLAND_TAB_ICON, IdleFace, IslandPreview } from "@/app/manager/preview/IslandPreview";
+import { IslandThumb } from "@/app/manager/preview/IslandThumb";
 import { digits, useT } from "@/app/manager/i18n";
 
 const TABS = [
-  { id: "media", label: "Music", icon: Music },
-  { id: "radio", label: "Radio", icon: Radio },
-  { id: "focus", label: "Focus", icon: Timer },
-  { id: "system", label: "System", icon: Gauge },
-  { id: "today", label: "Today", icon: CalendarDays },
-  { id: "ask", label: "Ask AI", icon: Sparkles },
-] as const satisfies readonly { id: Tab; label: string; icon: typeof Music }[];
+  { id: "media", label: "Music" },
+  { id: "radio", label: "Radio" },
+  { id: "focus", label: "Focus" },
+  { id: "system", label: "System" },
+  { id: "today", label: "Today" },
+  { id: "ask", label: "Ask AI" },
+] as const satisfies readonly { id: Tab; label: string }[];
+
+const IDLE = [
+  { value: "auto", label: "Automatic" },
+  { value: "weather", label: "Weather" },
+  { value: "battery", label: "Battery" },
+  { value: "date", label: "Date" },
+  { value: "none", label: "Just the clock" },
+] as const satisfies readonly { value: IslandIdle; label: string }[];
 
 /** Every island setting, so "Reset island" can put just these back. */
 const ISLAND_KEYS = [
   "islandStyle", "islandMonitor", "islandAlign", "islandOffsetX", "islandTop", "islandScale",
   "islandRoundness", "islandOpacity", "islandEarSize", "islandOpenOn", "islandOpenDelay",
-  "islandWheelVolume", "islandDefaultTab", "islandHiddenTabs", "islandIdle",
+  "islandWheelVolume", "islandLyrics", "islandDefaultTab", "islandHiddenTabs", "islandIdle",
 ] as const satisfies readonly (keyof Settings)[];
 
 /** The picker's value for "whichever display is the main one". */
@@ -34,7 +55,7 @@ export function IslandTab() {
   const areas = useApp((st) => st.areas);
   const notch = s.islandStyle === "notch";
 
-  // Ask has its own switch in the AI tab; this chip is the same switch
+  // Ask has its own switch in the AI page; this chip is the same switch
   const shown = (id: Tab) => (id === "ask" ? s.aiEnabled : !s.islandHiddenTabs.includes(id));
   const visible = TABS.filter((x) => shown(x.id));
   const toggleTab = (id: Tab) => {
@@ -63,111 +84,58 @@ export function IslandTab() {
     update(Object.fromEntries(ISLAND_KEYS.map((k) => [k, DEFAULT_SETTINGS[k]])) as Partial<Settings>);
 
   return (
-    <>
+    <Page
+      icon={<PageIcon id="island" size={34} vivid />}
+      title={t("Dynamic Island")}
+      blurb={t("A live strip at the top of your screen: music, focus timer, system, today and Ask AI.")}
+      preview={<IslandPreview />}
+    >
       <SettingGroup title={t("General")}>
-        <SettingRow
-          title={t("Show the island")}
-          hint={t("A live strip at the top of your screen: music, focus timer, system, today and Ask AI.")}
-        >
-          <Toggle checked={s.island} onChange={(v) => update({ island: v })} />
+        <SettingRow title={t("Show the island")}>
+          <Toggle checked={s.island} onChange={(v) => update({ island: v })} label={t("Show the island")} />
         </SettingRow>
         <SettingRow
           title={t("Live activities")}
           hint={t("Pops out briefly for a new track, the charger, a finished timer or a captured note.")}
         >
-          <Toggle checked={s.islandActivities} onChange={(v) => update({ islandActivities: v })} />
+          <Toggle checked={s.islandActivities} onChange={(v) => update({ islandActivities: v })} label={t("Live activities")} />
         </SettingRow>
         {s.islandActivities && (
           <SettingRow
             title={t("Copy notifications")}
             hint={t("Pops out with a peek at what you just copied. Passwords copied from a password manager are never shown.")}
           >
-            <Toggle checked={s.islandClipboard} onChange={(v) => update({ islandClipboard: v })} />
+            <Toggle checked={s.islandClipboard} onChange={(v) => update({ islandClipboard: v })} label={t("Copy notifications")} />
           </SettingRow>
         )}
         <SettingRow
           title={t("Hide in full screen")}
           hint={t("Tucks the island away while a game, video or presentation is full screen.")}
         >
-          <Toggle checked={s.islandHideFullscreen} onChange={(v) => update({ islandHideFullscreen: v })} />
-        </SettingRow>
-        <SettingRow
-          title={t("Tuck away hotkey")}
-          hint={t("Folds the island into a slim handle on the top edge. Press again, click the handle or right-click it to bring it back.")}
-        >
-          <HotkeyField field="islandTuckHotkey" />
+          <Toggle checked={s.islandHideFullscreen} onChange={(v) => update({ islandHideFullscreen: v })} label={t("Hide in full screen")} />
         </SettingRow>
       </SettingGroup>
 
-      <SettingGroup title={t("Position")}>
-        <SettingRow title={t("Display")} hint={t("Which monitor the island lives on.")}>
-          <Picker
-            value={s.islandMonitor ?? MAIN}
-            onChange={(v) => update({ islandMonitor: v === MAIN ? null : v })}
-            options={monitorOptions}
-          />
-        </SettingRow>
-        <SettingRow title={t("Side")} hint={t("Where along the top edge it sits, and which way it grows when it opens.")}>
-          {/* sides of the physical screen: left stays on the left in every language */}
-          <div dir="ltr">
-            <Segmented<IslandAlign>
-              value={s.islandAlign}
-              onChange={(v) => update({ islandAlign: v, islandOffsetX: 0 })}
-              layoutId="island-align"
-              options={[
-                { value: "left", label: t("Left") },
-                { value: "center", label: t("Centre") },
-                { value: "right", label: t("Right") },
-              ]}
-            />
-          </div>
-        </SettingRow>
-        <SettingRow title={t("Nudge")} hint={t("Fine-tune it sideways from that spot, say to clear a webcam or a tab strip.")}>
-          <div className="w-47.5">
-            <Range
-              min={-400}
-              max={400}
-              step={4}
-              value={s.islandOffsetX}
-              onChange={(v) => update({ islandOffsetX: v })}
-              format={px}
-            />
-          </div>
-        </SettingRow>
+      <SettingGroup title={t("Look")}>
         <SettingRow
-          title={t("Gap from the top")}
-          hint={notch ? t("The notch always hangs from the edge; this applies to the pill.") : t("Space between the top of the screen and the pill.")}
-        >
-          <div className={cn("w-47.5", notch && "pointer-events-none opacity-40")}>
-            <Range
-              min={0}
-              max={40}
-              value={s.islandTop}
-              onChange={(v) => update({ islandTop: v })}
-              format={(v) => `${v}px`}
-            />
-          </div>
-        </SettingRow>
-      </SettingGroup>
-
-      <SettingGroup title={t("Size & look")}>
-        <SettingRow
+          stack
           title={t("Shape")}
           hint={t("Pill floats just below the top edge. Notch hangs from it, with its corners flaring into the edge.")}
         >
-          <Segmented<IslandStyle>
+          <Choices<IslandStyle>
+            label={t("Shape")}
             value={s.islandStyle}
             onChange={(v) => update({ islandStyle: v })}
-            layoutId="island-style"
             options={[
-              { value: "pill", label: t("Pill") },
-              { value: "notch", label: t("Notch") },
+              { value: "pill", label: t("Pill"), preview: <IslandThumb shape="pill" scale={0.85} height={64} top={10} /> },
+              { value: "notch", label: t("Notch"), preview: <IslandThumb shape="notch" scale={0.85} height={64} /> },
             ]}
           />
         </SettingRow>
         <SettingRow title={t("Size")} hint={t("Scales the whole island, text and all.")}>
-          <div className="w-47.5">
+          <Slot>
             <Range
+              label={t("Size")}
               min={0.8}
               max={1.25}
               step={0.05}
@@ -175,11 +143,12 @@ export function IslandTab() {
               onChange={(v) => update({ islandScale: v })}
               format={pct}
             />
-          </div>
+          </Slot>
         </SettingRow>
         <SettingRow title={t("Roundness")} hint={t("From softly squared corners to a full pill.")}>
-          <div className="w-47.5">
+          <Slot>
             <Range
+              label={t("Roundness")}
               min={0.3}
               max={1}
               step={0.05}
@@ -187,23 +156,13 @@ export function IslandTab() {
               onChange={(v) => update({ islandRoundness: v })}
               format={pct}
             />
-          </div>
-        </SettingRow>
-        <SettingRow title={t("Opacity")} hint={t("How solid the black is. Lower lets the desktop show through.")}>
-          <div className="w-47.5">
-            <Range
-              min={0.5}
-              max={1}
-              step={0.05}
-              value={s.islandOpacity}
-              onChange={(v) => update({ islandOpacity: v })}
-              format={pct}
-            />
-          </div>
+          </Slot>
         </SettingRow>
         <SettingRow title={t("Notch corners")} hint={t("How far the notch's top corners flare into the edge.")}>
-          <div className={cn("w-47.5", !notch && "pointer-events-none opacity-40")}>
+          <Slot>
             <Range
+              label={t("Notch corners")}
+              disabled={!notch}
               min={0.25}
               max={0.8}
               step={0.05}
@@ -211,36 +170,125 @@ export function IslandTab() {
               onChange={(v) => update({ islandEarSize: v })}
               format={pct}
             />
-          </div>
+          </Slot>
+        </SettingRow>
+        <SettingRow title={t("Opacity")} hint={t("How solid the black is. Lower lets the desktop show through.")}>
+          <Slot>
+            <Range
+              label={t("Opacity")}
+              min={0.5}
+              max={1}
+              step={0.05}
+              value={s.islandOpacity}
+              onChange={(v) => update({ islandOpacity: v })}
+              format={pct}
+            />
+          </Slot>
         </SettingRow>
       </SettingGroup>
 
-      <SettingGroup title={t("Behaviour")}>
-        <SettingRow title={t("Open on")} hint={t("Hover opens it as the pointer rests on it; click keeps it shut until you click.")}>
-          <Segmented<"hover" | "click">
-            value={s.islandOpenOn}
-            onChange={(v) => update({ islandOpenOn: v })}
-            layoutId="island-open"
+      <SettingGroup title={t("Position")}>
+        <SettingRow stack title={t("Side")} hint={t("Where along the top edge it sits, and which way it grows when it opens.")}>
+          <Choices<IslandAlign>
+            ltr
+            label={t("Side")}
+            value={s.islandAlign}
+            onChange={(v) => update({ islandAlign: v, islandOffsetX: 0 })}
             options={[
-              { value: "hover", label: t("Hover") },
-              { value: "click", label: t("Click") },
+              { value: "left", label: t("Left"), preview: <IslandThumb shape={s.islandStyle} align="left" scale={0.34} height={44} top={5} /> },
+              { value: "center", label: t("Centre"), preview: <IslandThumb shape={s.islandStyle} scale={0.34} height={44} top={5} /> },
+              { value: "right", label: t("Right"), preview: <IslandThumb shape={s.islandStyle} align="right" scale={0.34} height={44} top={5} /> },
             ]}
           />
         </SettingRow>
-        <SettingRow title={t("Hover delay")} hint={t("How long the pointer rests before it opens.")}>
-          <div className={cn("w-47.5", s.islandOpenOn !== "hover" && "pointer-events-none opacity-40")}>
+        <SettingRow title={t("Display")} hint={t("Which monitor the island lives on.")}>
+          <Picker
+            value={s.islandMonitor ?? MAIN}
+            onChange={(v) => update({ islandMonitor: v === MAIN ? null : v })}
+            options={monitorOptions}
+          />
+        </SettingRow>
+        <SettingRow title={t("Nudge")} hint={t("Fine-tune it sideways from that spot, say to clear a webcam or a tab strip.")}>
+          <Slot>
             <Range
-              min={0}
-              max={800}
-              step={10}
-              value={s.islandOpenDelay}
-              onChange={(v) => update({ islandOpenDelay: v })}
-              format={(v) => t("{n}ms", { n: v })}
+              label={t("Nudge")}
+              min={-400}
+              max={400}
+              step={4}
+              value={s.islandOffsetX}
+              onChange={(v) => update({ islandOffsetX: v })}
+              format={px}
             />
+          </Slot>
+        </SettingRow>
+        <SettingRow
+          title={t("Gap from the top")}
+          hint={notch ? t("The notch always hangs from the edge; this applies to the pill.") : t("Space between the top of the screen and the pill.")}
+        >
+          <Slot>
+            <Range
+              label={t("Gap from the top")}
+              disabled={notch}
+              min={0}
+              max={40}
+              value={s.islandTop}
+              onChange={(v) => update({ islandTop: v })}
+              format={(v) => `${v}px`}
+            />
+          </Slot>
+        </SettingRow>
+      </SettingGroup>
+
+      <SettingGroup title={t("Content")}>
+        <SettingRow
+          stack
+          title={t("At rest, beside the clock")}
+          hint={t("Automatic switches to the battery when it is low or charging.")}
+        >
+          <Choices<IslandIdle>
+            label={t("At rest, beside the clock")}
+            value={s.islandIdle}
+            onChange={(v) => update({ islandIdle: v })}
+            min={92}
+            options={IDLE.map((o) => ({
+              value: o.value,
+              label: t(o.label),
+              preview: (
+                <IslandThumb shape="pill" scale={0.46} height={36} top={10}>
+                  <IdleFace show={o.value} h24={s.clock24h} unit={s.temperatureUnit} />
+                </IslandThumb>
+              ),
+            }))}
+          />
+        </SettingRow>
+        <SettingRow
+          stack
+          title={t("Tabs when open")}
+          hint={t("Which panels the open island has. Ask AI is the same switch as on the Ask AI page.")}
+        >
+          <div className="flex flex-wrap gap-1.5">
+            {TABS.map(({ id, label }) => {
+              const on = shown(id);
+              const I = ISLAND_TAB_ICON[id];
+              return (
+                <button
+                  key={id}
+                  aria-pressed={on}
+                  onClick={() => toggleTab(id)}
+                  className={cn("btn", !on && "btn-ghost ring-1 ring-white/10 ring-inset")}
+                >
+                  <I size={13} /> {t(label)}
+                  {on && <Check size={12} strokeWidth={2.6} className="-me-0.5 text-ink-300" />}
+                </button>
+              );
+            })}
           </div>
         </SettingRow>
-        <SettingRow title={t("Scroll for volume")} hint={t("Scroll over the island to turn the volume up or down.")}>
-          <Toggle checked={s.islandWheelVolume} onChange={(v) => update({ islandWheelVolume: v })} />
+        <SettingRow
+          title={t("Lyrics")}
+          hint={t("The line being sung, in the music pill and the open Music tab. Song titles and artists are looked up on LRCLIB.")}
+        >
+          <Toggle checked={s.islandLyrics} onChange={(v) => update({ islandLyrics: v })} label={t("Lyrics")} />
         </SettingRow>
         <SettingRow title={t("Opens on")} hint={t("Automatic picks music or the radio while it plays, then a running timer, then Today.")}>
           <Picker
@@ -254,56 +302,41 @@ export function IslandTab() {
         </SettingRow>
       </SettingGroup>
 
-      <SettingGroup title={t("Tabs & content")}>
-        <div className="px-4 py-3">
-          <div className="text-[13px] font-medium text-ink-100">{t("Tabs")}</div>
-          <div className="mt-0.5 text-[11.5px] leading-relaxed text-ink-500">
-            {t("Which panels the open island has. Ask AI is the same switch as in the Ask AI settings.")}
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {TABS.map(({ id, label, icon: I }) => {
-              const on = shown(id);
-              return (
-                <button
-                  key={id}
-                  aria-pressed={on}
-                  onClick={() => toggleTab(id)}
-                  className={cn(
-                    "flex h-7.5 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors",
-                    on
-                      ? "border-white/12 bg-white/9 text-white"
-                      : "border-white/6 bg-transparent text-ink-500 hover:text-ink-300",
-                  )}
-                >
-                  <I size={13} style={on ? { color: "var(--accent)" } : undefined} />
-                  {t(label)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <SettingRow title={t("Resting pill shows")} hint={t("Beside the clock while nothing else is going on. Automatic switches to the battery when it is low or charging.")}>
-          <Picker<IslandIdle>
-            value={s.islandIdle}
-            onChange={(v) => update({ islandIdle: v })}
+      <SettingGroup title={t("Behaviour")}>
+        <SettingRow title={t("Open on")} hint={t("Hover opens it as the pointer rests on it; click keeps it shut until you click.")}>
+          <Segmented<"hover" | "click">
+            label={t("Open on")}
+            value={s.islandOpenOn}
+            onChange={(v) => update({ islandOpenOn: v })}
             options={[
-              { value: "auto", label: t("Automatic") },
-              { value: "weather", label: t("Weather") },
-              { value: "battery", label: t("Battery") },
-              { value: "date", label: t("Date") },
-              { value: "none", label: t("Just the clock") },
+              { value: "hover", label: t("Hover") },
+              { value: "click", label: t("Click") },
             ]}
           />
         </SettingRow>
-      </SettingGroup>
-
-      <SettingGroup title={t("Reset")}>
+        <SettingRow title={t("Hover delay")} hint={t("How long the pointer rests before it opens.")}>
+          <Slot>
+            <Range
+              label={t("Hover delay")}
+              disabled={s.islandOpenOn !== "hover"}
+              min={0}
+              max={800}
+              step={10}
+              value={s.islandOpenDelay}
+              onChange={(v) => update({ islandOpenDelay: v })}
+              format={(v) => t("{n}ms", { n: v })}
+            />
+          </Slot>
+        </SettingRow>
+        <SettingRow title={t("Scroll for volume")} hint={t("Scroll over the island to turn the volume up or down.")}>
+          <Toggle checked={s.islandWheelVolume} onChange={(v) => update({ islandWheelVolume: v })} label={t("Scroll for volume")} />
+        </SettingRow>
         <SettingRow title={t("Reset the island")} hint={t("Puts position, size, look and behaviour back to how they started.")}>
           <button className="btn" onClick={reset}>
-            <RotateCcw size={13} /> {t("Reset island")}
+            <RotateCcw size={12} /> {t("Reset island")}
           </button>
         </SettingRow>
       </SettingGroup>
-    </>
+    </Page>
   );
 }

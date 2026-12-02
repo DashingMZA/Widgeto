@@ -22,13 +22,7 @@ export function DataStatus() {
   return (
     <div className="flex items-center gap-2">
       {state !== "idle" && (
-        <span
-          className="text-[11.5px] font-semibold"
-          style={{
-            color:
-              state === "up" ? "#3ddc84" : state === "down" ? "#ff6b6b" : "var(--color-ink-400)",
-          }}
-        >
+        <span className={state === "down" ? "text-[11.5px] text-[#f3a6a0]" : "text-[11.5px] text-ink-400"}>
           {state === "checking"
             ? t("checking…")
             : state === "up"

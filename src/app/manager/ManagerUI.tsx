@@ -1,68 +1,93 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { Tooltip } from "@base-ui/react/tooltip";
 import ManagerChrome from "./chrome/ManagerChrome";
+import Sidebar from "./chrome/Sidebar";
 import ManagerBoard from "./board/ManagerBoard";
-import SettingsScreen from "./settings/SettingsScreen";
+import WidgetPage from "./board/WidgetPage";
 import UpdateDialog from "./updates/UpdateDialog";
 import Onboarding from "./onboarding/Onboarding";
+import { AboutTab } from "./about/AboutTab";
+import { AiTab } from "./settings/tabs/AiTab";
+import { AppearanceTab } from "./settings/tabs/AppearanceTab";
+import { IslandTab } from "./settings/tabs/IslandTab";
+import { LayoutTab } from "./settings/tabs/LayoutTab";
+import { ShortcutsTab } from "./settings/tabs/ShortcutsTab";
+import { SystemTab } from "./settings/tabs/SystemTab";
 import { useApp } from "./store";
 import { TABS, type TabId } from "./settings/tabs";
+import type { WidgetKind } from "@/shared/types/widget";
 
-const BACKDROP =
-  "radial-gradient(900px 500px at 0% -10%, #17162e 0%, transparent 55%)," +
-  "radial-gradient(700px 460px at 100% 0%, #0d2b33 0%, transparent 50%), #08090a";
+const PAGES: Record<Exclude<TabId, "desktop">, () => React.ReactElement> = {
+  island: IslandTab,
+  appearance: AppearanceTab,
+  layout: LayoutTab,
+  ai: AiTab,
+  shortcuts: ShortcutsTab,
+  system: SystemTab,
+  about: AboutTab,
+};
 
 /**
- * The visible manager. Mounted only while the window is actually on screen —
- * closing to the tray unmounts this whole tree, which is the point: it is the
- * heaviest thing in the app (Base UI, the animation library, the board and the
- * settings screen) and it spends most of its life invisible.
+ * The visible manager: a sidebar and one page at a time. Mounted only while
+ * the window is actually on screen — closing to the tray unmounts this whole
+ * tree, which is the point: it is the heaviest thing in the app and it spends
+ * most of its life invisible.
  */
 export default function ManagerUI() {
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<TabId>("appearance");
+  const [tab, setTab] = useState<TabId>("desktop");
+  /** the widget whose settings are open on the desktop page */
+  const [kind, setKind] = useState<WidgetKind | null>(null);
+
+  const go = useCallback((id: TabId) => {
+    setTab(id);
+    setKind(null);
+  }, []);
+  const closeWidget = useCallback(() => setKind(null), []);
+
+  // the island asked for a particular page ("Open settings" on its Ask tab)
   const request = useApp((s) => s.settingsRequest);
   const clearRequest = useApp((s) => s.clearSettingsRequest);
-
-  // the island asked for a particular tab ("Open settings" on its Ask tab)
   useEffect(() => {
     if (!request) return;
-    const tab = TABS.find((t) => t.id === request.tab)?.id;
-    if (tab) {
-      setSettingsTab(tab);
-      setSettingsOpen(true);
-    }
+    const id = TABS.find((t) => t.id === request.tab)?.id;
+    if (id) go(id);
     clearRequest();
-  }, [request, clearRequest]);
+  }, [request, clearRequest, go]);
+
   const update = useApp((s) => s.update);
-  // first run, or the tour asked for again from Settings → About
+  const reduceMotion = useApp((s) => s.settings.reduceMotion);
+  // first run, or the tour asked for again from About
   const onboarded = useApp((s) => s.settings.onboarded);
   const replay = useApp((s) => s.onboardingReplay);
   const onboarding = !onboarded || replay;
   useEffect(() => {
-    if (replay) setSettingsOpen(false);
-  }, [replay]);
+    if (replay) go("desktop");
+  }, [replay, go]);
   const autoArrangeNow = useApp((s) => s.autoArrangeNow);
   const redock = useApp((s) => s.redock);
 
-  const openSettings = () => {
-    setSettingsTab("appearance");
-    setSettingsOpen(true);
-  };
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
+      if (onboarding || e.defaultPrevented) return;
       const typing =
         e.target instanceof HTMLElement && ["INPUT", "TEXTAREA"].includes(e.target.tagName);
 
-      if (!mod || typing || onboarding) return;
+      if (e.key === "Escape" && !typing) {
+        // a dialog or an open list takes Esc for itself
+        if (document.querySelector("[role=dialog], [role=listbox]")) return;
+        go("desktop");
+        return;
+      }
+
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod || typing) return;
 
       switch (e.key.toLowerCase()) {
         case ",":
           e.preventDefault();
-          setSettingsOpen((v) => !v);
+          setKind(null);
+          setTab((v) => (v === "desktop" ? "appearance" : "desktop"));
           break;
         case "g":
           e.preventDefault();
@@ -80,34 +105,37 @@ export default function ManagerUI() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [autoArrangeNow, redock, update, onboarding]);
+  }, [autoArrangeNow, redock, update, onboarding, go]);
+
+  const Panel = tab === "desktop" ? null : PAGES[tab];
 
   return (
     <Tooltip.Provider delay={350} closeDelay={80}>
-      <div
-        className="flex h-full w-full flex-col overflow-hidden rounded-xl"
-        style={{ background: BACKDROP }}
-      >
-        <ManagerChrome onOpenSettings={() => openSettings()} minimal={onboarding} />
+      <div className="flex h-full w-full flex-col overflow-hidden rounded-lg bg-ink-950">
+        <ManagerChrome minimal={onboarding} />
 
-        <main className="relative min-h-0 flex-1">
-          {/* the board is not drawn behind a first run: there is nothing on it yet */}
-          {(onboarded || replay) && <ManagerBoard onOpenSettings={() => openSettings()} />}
+        <div className="relative flex min-h-0 flex-1">
+          {/* the pages are not drawn behind a first run: there is nothing on them yet */}
+          {(onboarded || replay) && (
+            <div className="contents" inert={onboarding}>
+              <Sidebar tab={tab} onTab={go} />
+              <main className="min-w-0 flex-1 overflow-hidden rounded-ss-lg border-s border-t border-white/6 bg-ink-900">
+                <div key={kind ?? tab} className={reduceMotion ? "h-full" : "page-in h-full"}>
+                  {Panel ? (
+                    <Panel />
+                  ) : kind ? (
+                    <WidgetPage kind={kind} onBack={closeWidget} />
+                  ) : (
+                    <ManagerBoard onOpen={setKind} />
+                  )}
+                </div>
+              </main>
+            </div>
+          )}
           <AnimatePresence>
             {onboarding && <Onboarding key={replay ? "replay" : "first"} replay={onboarded} />}
           </AnimatePresence>
-          <AnimatePresence>
-            {settingsOpen && !onboarding && (
-              <div className="absolute inset-0 z-700">
-                <SettingsScreen
-                  key={settingsTab}
-                  initialTab={settingsTab}
-                  onBack={() => setSettingsOpen(false)}
-                />
-              </div>
-            )}
-          </AnimatePresence>
-        </main>
+        </div>
       </div>
       {!onboarding && <UpdateDialog />}
     </Tooltip.Provider>

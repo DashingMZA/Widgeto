@@ -1,96 +1,135 @@
-import { useCallback, useMemo, useState } from "react";
-import ProfileBar from "@/app/manager/profiles/ProfileBar";
+import { useMemo, useState } from "react";
+import { ArrowDownUp, Eye, EyeOff, Lock, LockOpen, Magnet, Search } from "lucide-react";
+import { ProfileBar } from "@/app/manager/profiles/ProfileBar";
+import { DesktopMap } from "@/app/manager/preview/DesktopMap";
 import { useApp } from "@/app/manager/store";
+import { Segmented } from "@/app/manager/ui";
 import { WIDGETS } from "@/app/manager/widgets/catalogue";
 import type { WidgetKind } from "@/shared/types/widget";
-import { SummaryStrip } from "./SummaryStrip";
-import { CatalogueFilters, type BoardTab } from "./CatalogueFilters";
-import { WidgetCard } from "./WidgetCard";
-import { TuningPanel } from "./TuningPanel";
 import { useT } from "@/app/manager/i18n";
+import { WidgetCard } from "./WidgetCard";
+
+type Filter = "all" | "active";
 
 /**
- * The first screen. A summary strip across the top, then the catalogue as a
- * responsive grid of cards — one column in a narrow window, up to four in a
- * wide one. Placement happens by dragging the widget itself, so there is no
- * layout canvas; this screen is about what exists and how it is configured.
+ * Home. The desktop as it is right now, what can be done to all of it, and
+ * every widget there is. Placement happens by dragging the widget itself.
  */
-export default function ManagerBoard({ onOpenSettings }: { onOpenSettings: () => void }) {
+export default function ManagerBoard({ onOpen }: { onOpen: (kind: WidgetKind) => void }) {
   const t = useT();
   const widgets = useApp((s) => s.widgets);
-
   const [query, setQuery] = useState("");
-  const [tuning, setTuning] = useState<WidgetKind | null>(null);
-  const [tab, setTab] = useState<BoardTab>("all");
+  const [filter, setFilter] = useState<Filter>("all");
 
   const state = useMemo(() => new Map(widgets.map((w) => [w.kind, w])), [widgets]);
   const live = widgets.filter((w) => w.open).length;
 
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (q) {
-      // names are matched in English and in the UI language, whichever was typed
-      return WIDGETS.filter((d) =>
-        [d.name, d.description, d.nameEn, d.descriptionEn].some((s) => s.toLowerCase().includes(q)),
-      );
-    }
-    if (tab === "active") return WIDGETS.filter((d) => state.get(d.kind)?.open);
-    return WIDGETS;
-  }, [query, tab, state, t]);
-
-  const tuned = tuning ? (WIDGETS.find((d) => d.kind === tuning) ?? null) : null;
-
-  // stable identities: the strip, the filters, the cards and the tuning panel
-  // are all memoised, and a fresh closure here would defeat every one of them
-  const closeTuning = useCallback(() => setTuning(null), []);
+  const q = query.trim().toLowerCase();
+  const rows = WIDGETS.filter((d) =>
+    q
+      ? // names are matched in English and in the UI language, whichever was typed
+        [d.name, d.description, d.nameEn, d.descriptionEn].some((s) => s.toLowerCase().includes(q))
+      : filter === "all" || state.get(d.kind)?.open,
+  );
 
   return (
-    <div className="flex h-full min-h-0">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <SummaryStrip live={live} onOpenSettings={onOpenSettings} />
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto w-full max-w-160 px-6 pt-5 pb-5">
+        <section className="grid grid-cols-[264px_minmax(0,1fr)] items-center gap-5">
+          <DesktopMap width={264} onPick={onOpen} />
+          <div className="min-w-0">
+            <h1 className="heading text-[17px] leading-tight">
+              {t("{live} of {total} on your desktop", { live, total: WIDGETS.length })}
+            </h1>
+            <p className="mt-1 text-[11.5px] leading-[1.45] text-ink-500">
+              {t("Drag a widget on screen to move it. It snaps to corners, edges and its neighbours.")}
+            </p>
+            <Actions live={live} />
+          </div>
+        </section>
 
-        <div className="border-y border-white/6 bg-white/1.5 px-6 py-2.5">
+        <div className="mt-5">
           <ProfileBar />
         </div>
 
-        <CatalogueFilters query={query} onQuery={setQuery} tab={tab} onTab={setTab} />
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
-          <div
-            className="grid gap-2"
-            style={{ gridTemplateColumns: "repeat(auto-fill, minmax(248px, 1fr))" }}
-          >
-            {rows.map((def) => {
-              const w = state.get(def.kind);
-              if (!w) return null;
-              return (
-                <WidgetCard
-                  key={def.kind}
-                  def={def}
-                  widget={w}
-                  tuning={tuning === def.kind}
-                  onTune={setTuning}
-                />
-              );
-            })}
-          </div>
-
-          {rows.length === 0 && (
-            <div className="px-4 py-16 text-center">
-              <div className="text-[13px] font-medium text-ink-300">
-                {query ? t("No widget matches “{q}”", { q: query }) : t("Nothing on the desktop yet")}
-              </div>
-              {!query && (
-                <button className="btn btn-primary mx-auto mt-3 px-3" onClick={() => setTab("all")}>
-                  {t("Browse all widgets")}
-                </button>
-              )}
-            </div>
-          )}
+        <div className="mt-5 mb-2 flex items-center gap-2">
+          <h2 className="flex-1 text-[12.5px] font-semibold text-ink-200">{t("Widgets")}</h2>
+          <label className="field flex h-7.5 w-40 items-center gap-2">
+            <Search size={13} className="shrink-0 text-ink-500" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("Search")}
+              className="min-w-0 flex-1 bg-transparent outline-none"
+            />
+          </label>
+          <Segmented<Filter>
+            label={t("Show")}
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: t("All") },
+              { value: "active", label: t("On desktop") },
+            ]}
+          />
         </div>
-      </div>
 
-      <TuningPanel tuned={tuned} onClose={closeTuning} />
+        <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(104px, 1fr))" }}>
+          {rows.map((def) => {
+            const w = state.get(def.kind);
+            return w ? <WidgetCard key={def.kind} def={def} widget={w} onOpen={onOpen} /> : null;
+          })}
+        </div>
+
+        {rows.length === 0 && (
+          <div className="py-12 text-center">
+            <div className="text-[12.5px] text-ink-400">
+              {q ? t("No widget matches “{q}”", { q: query }) : t("Nothing on the desktop yet")}
+            </div>
+            {!q && (
+              <button className="btn btn-primary mx-auto mt-3" onClick={() => setFilter("all")}>
+                {t("Browse all widgets")}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** What can be done to every widget at once. */
+function Actions({ live }: { live: number }) {
+  const t = useT();
+  const lockAll = useApp((s) => s.settings.lockAll);
+  const update = useApp((s) => s.update);
+  const autoArrangeNow = useApp((s) => s.autoArrangeNow);
+  const redock = useApp((s) => s.redock);
+  const openAll = useApp((s) => s.openAll);
+  const closeAll = useApp((s) => s.closeAll);
+  const all = live === WIDGETS.length;
+
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-1.5">
+      {/* nothing may move while everything is locked */}
+      <button className="btn" disabled={lockAll} onClick={() => autoArrangeNow()}>
+        <ArrowDownUp size={13} className="text-accent-text" /> {t("Arrange")}
+      </button>
+      <button className="btn" disabled={lockAll} onClick={redock}>
+        <Magnet size={13} className="text-accent-text" /> {t("Dock")}
+      </button>
+      <button
+        className="btn"
+        data-selected={lockAll}
+        aria-pressed={lockAll}
+        onClick={() => update({ lockAll: !lockAll })}
+      >
+        {lockAll ? <Lock size={13} /> : <LockOpen size={13} className="text-accent-text" />}
+        {lockAll ? t("Locked") : t("Lock")}
+      </button>
+      <button className="btn" onClick={() => (all ? closeAll() : openAll())}>
+        {all ? <EyeOff size={13} className="text-accent-text" /> : <Eye size={13} className="text-accent-text" />} {all ? t("Hide all") : t("Show all")}
+      </button>
     </div>
   );
 }

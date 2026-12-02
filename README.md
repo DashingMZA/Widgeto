@@ -69,12 +69,12 @@ that, using Tauri's signed updater — no telemetry, just a version check agains
 is found you get a choice: **Download & Install**, **Remind me later** (asks again at the next check),
 or **Skip this version**. If the manager is parked in the tray at the time, the Dynamic Island pops
 out to say an update is ready.
-Automatic checking can be turned off entirely in **Settings → Desktop & system → Updates**, which
+Automatic checking can be turned off entirely in **General → Updates and data**, which
 also has a manual "Check for updates now" button.
 
 ## Language
 
-Settings → Appearance → Language picks **System**, **English** or **فارسی**. System, the default,
+Appearance → Language picks **System**, **English** or **فارسی**. System, the default,
 follows the Windows display language. Persian switches every window (the manager, the widgets, the
 island, quick capture and the tray menu) to right-to-left, in Vazirmatn, with Jalali dates, a
 Saturday-first calendar and Persian digits. Things that mirror the physical screen stay
@@ -94,7 +94,7 @@ For contributors: English text is the key. Each window has its own `i18n/fa.ts` 
 ```
 src/
 ├── app/
-│   ├── manager/   ← index.html    the manager window: store, board, settings
+│   ├── manager/   ← index.html    the manager window: store, pages, previews
 │   ├── widget/    ← widget.html   one widget, alone in its own desktop window
 │   ├── capture/   ← capture.html  the quick-capture bar
 │   └── island/    ← island.html   the Dynamic Island
@@ -135,11 +135,11 @@ easing (`src/app/island/lib/spring.ts`), so the island needs no animation librar
 size of the largest shape and transparent around it; a small native watcher makes everything except
 the island itself click-through, and tucks the island away while a full-screen game, video or
 presentation is in front. Turn it off, or turn off the pop-outs, in
-**Settings → Desktop & system → Dynamic Island**.
+**Dynamic Island** in the manager, where a live preview shows every change as you make it.
 
 ## Low-memory mode
 
-**Settings → Appearance → Performance.** Off by default; the native half needs a restart.
+**Appearance → Performance.** Off by default; the native half needs a restart.
 
 It drops the tile blur, stretches every poll further, and hands compositing back to the CPU. On the
 development machine, with all thirteen widgets on the desktop and the manager parked in the tray:
@@ -185,11 +185,14 @@ actually exits.
 
 ## The manager
 
-A 420x640 window. The top of the first screen counts what is live and offers Arrange / Dock / Lock /
-All-or-None; below that, one row per widget. Tapping a widget's icon puts it on the desktop or takes
-it off, S/M/L sets its size, and the sliders button expands that widget's own settings inline. An
-active/all filter keeps the list short once you have chosen your set. There is no layout canvas —
-you place a widget by dragging the widget itself.
+A 780x560 window with its pages down the side. Desktop, the first one, draws every monitor to scale
+with your widgets where they really are, offers Arrange / Dock / Lock / Hide all, and lists every
+widget below; clicking one opens its own page, with a preview, size, colours and settings. There is
+no layout canvas — you place a widget by dragging the widget itself.
+
+Grounds stay quiet and colour always means something: your accent marks whatever is on, chosen or
+next, and every page has an icon in its own hue. Choices you make by eye are shown rather than named — the island's shape, side and size, the tiles' radius and
+opacity, the arrange modes, the desktop layers.
 
 ## Per-widget settings
 
@@ -301,16 +304,16 @@ back to grid snapping. Docking wins over aligning, which wins over the grid.
 **Desktop layer** — pin widgets behind other windows (`alwaysOnBottom`, the default), leave them
 normal, or float them on top.
 
-**Multi-monitor** — every monitor's work area is tracked; widgets carry a display index and the
-manager gets a tab per display.
+**Multi-monitor** — every monitor's work area is tracked; widgets carry a display index, set on the
+widget's own page, and the manager draws every display.
 
 ## Interacting
 
 | Where | Action |
 | ----- | ------ |
 | On the desktop | Drag a widget to move it · hover for resize / lock / remove |
-| Manager map | Drag a card to place it · double-click to show/hide |
-| Manager list | Size, lock, show/hide, move to another display |
+| Manager map | Click a widget to open its page |
+| Manager list | Show/hide · click a widget for its size, lock, display and settings |
 
 | Keys | Action |
 | ---- | ------ |
@@ -318,13 +321,13 @@ manager gets a tab per display.
 | `Ctrl+G` | Auto-arrange |
 | `Ctrl+D` | Dock everything |
 | `Ctrl+L` | Lock / unlock everything |
-| `Esc` | Close overlay |
+| `Esc` | Back to the Desktop page |
 
 ## Settings
 
-Appearance (accent, tile opacity, blur, radius, wallpaper) · Layout & docking (pull distance,
-margins, snapping, arrange mode, spacing) · Widgets (formats, instances) · Desktop & window (layer,
-show/hide all, updates, manager always-on-top, reset) · Shortcuts · About.
+Dynamic Island (shape, size, position, content, behaviour) · Appearance (accent, radius, opacity,
+blur, language, formats, performance) · Layout (arrange mode, spacing, docking, snapping) · AI ·
+Shortcuts (hotkeys) · General (desktop layer, startup, updates, reset) · About.
 
 ## Source layout
 

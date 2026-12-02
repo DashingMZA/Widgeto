@@ -66,8 +66,8 @@ function Row({
       className={cn(
         "group relative flex items-center gap-2 rounded-lg border px-1.5 py-1.5",
         isDragging
-          ? "z-10 border-white/15 bg-ink-800 shadow-[0_12px_30px_-8px_rgba(0,0,0,0.8)]"
-          : "border-white/6 bg-white/2",
+          ? "z-10 border-white/15 bg-ink-750 shadow-[0_12px_30px_-8px_rgba(0,0,0,0.8)]"
+          : "border-white/6 bg-black/15",
       )}
     >
       <button
@@ -96,7 +96,7 @@ function Row({
         <input
           dir="auto"
           aria-label={t("Name")}
-          className="w-full truncate rounded bg-transparent text-start text-[11.5px] font-medium
+          className="w-full truncate rounded bg-transparent text-start text-[12px]
                      text-ink-100 outline-none focus:bg-white/5"
           value={item.name}
           onChange={(e) => onRename(e.target.value)}
@@ -105,7 +105,7 @@ function Row({
             if (!e.target.value.trim()) onRename(normaliseLaunchTarget(item.url, "")?.name ?? item.url);
           }}
         />
-        <div dir="ltr" className="truncate text-start text-[10px] text-ink-500" title={item.url}>
+        <div dir="ltr" className="truncate text-start text-[10.5px] text-ink-500" title={item.url}>
           {describe(item.url, t("Installed app"))}
         </div>
       </div>
@@ -113,7 +113,7 @@ function Row({
         title={t("Remove")}
         onClick={onRemove}
         className="grid size-5 shrink-0 place-items-center rounded text-ink-500 opacity-60 transition-[opacity,color,background-color]
-                   group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-300"
+                   group-hover:opacity-100 hover:bg-white/8 hover:text-ink-100"
       >
         <X size={12} />
       </button>
@@ -236,10 +236,10 @@ export function LaunchList({
       </DndContext>
 
       <div className="mb-1.5 flex items-center gap-1.5">
-        <button className="btn h-7 px-2.5 text-[12px]" onClick={() => setPicking(true)}>
+        <button className="btn" onClick={() => setPicking(true)}>
           <AppWindow size={13} /> {t("Add apps")}
         </button>
-        <button className="btn h-7 px-2.5 text-[12px]" onClick={() => void browse()}>
+        <button className="btn" onClick={() => void browse()}>
           <FolderOpen size={13} /> {t("Browse…")}
         </button>
       </div>
@@ -247,7 +247,7 @@ export function LaunchList({
       <div className="flex items-center gap-1.5">
         <input
           dir="auto"
-          className="field h-7 w-24 text-[12px]"
+          className="field w-24"
           placeholder={t("Name")}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -255,13 +255,13 @@ export function LaunchList({
         />
         <input
           dir="ltr"
-          className="field h-7 min-w-0 flex-1 text-[12px]"
+          className="field min-w-0 flex-1"
           placeholder={t("figma.com or C:\\App\\app.exe")}
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && addTyped()}
         />
-        <button className="btn h-7 px-2" onClick={addTyped} title={t("Add shortcut")}>
+        <button className="btn size-7.5 px-0" onClick={addTyped} title={t("Add shortcut")}>
           <Plus size={13} />
         </button>
       </div>

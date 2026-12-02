@@ -106,8 +106,8 @@ export function CityPicker({ value, onPick }: { value: PickedCity; onPick: (c: P
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger
-        className="flex h-8 max-w-52 min-w-40 items-center gap-2 rounded-lg border border-white/[0.07]
-                   bg-white/[0.035] px-2.5 text-[12.5px] text-ink-100 outline-none transition-colors hover:bg-white/6"
+        className="flex h-7.5 max-w-52 min-w-36 items-center gap-2 rounded-md border border-white/10
+                   bg-black/22 px-2.5 text-[12px] text-ink-100 transition-colors hover:border-white/18"
       >
         <MapPin size={13} className="shrink-0 text-ink-500" />
         <span dir="auto" className="min-w-0 flex-1 truncate text-start">
@@ -117,18 +117,18 @@ export function CityPicker({ value, onPick }: { value: PickedCity; onPick: (c: P
         <ChevronDown size={13} className="shrink-0 text-ink-500" />
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-980 bg-black/60 backdrop-blur-sm" />
+        <Dialog.Backdrop className="fixed inset-0 z-980 bg-black/60" />
         <Dialog.Popup
           className="popup fixed top-1/2 left-1/2 z-990 flex max-h-[80vh] w-100 -translate-x-1/2
-                     -translate-y-1/2 flex-col rounded-2xl border border-white/8 bg-ink-850/95 p-4
-                     backdrop-blur-xl shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] outline-none"
+                     -translate-y-1/2 flex-col rounded-xl border border-white/10 bg-ink-850 p-4
+                     shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] outline-none"
         >
-          <Dialog.Title className="text-[15px] font-semibold text-white">{t("Choose a city")}</Dialog.Title>
+          <Dialog.Title className="heading text-[14px]">{t("Choose a city")}</Dialog.Title>
           <Dialog.Description className="mt-0.5 text-[11.5px] text-ink-500">
             {t("Search by name, then pick the right one from the list.")}
           </Dialog.Description>
 
-          <label className="field mt-3 flex h-8 items-center gap-2 text-[12.5px]">
+          <label className="field mt-3 flex items-center gap-2">
             <Search size={13} className="shrink-0 text-ink-500" />
             <input
               autoFocus
@@ -145,19 +145,19 @@ export function CityPicker({ value, onPick }: { value: PickedCity; onPick: (c: P
           <div
             ref={list}
             role="listbox"
-            className="mt-2 min-h-44 flex-1 overflow-y-auto rounded-xl border border-white/6 bg-black/15 p-1"
+            className="mt-2 min-h-44 flex-1 overflow-y-auto rounded-lg bg-black/22 p-1"
           >
             {query.trim().length < 2 ? (
               <button
                 onClick={() => void locate()}
                 disabled={locating === "busy"}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-start text-[12.5px] transition-colors hover:bg-white/6"
+                className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-start text-[12px] transition-colors hover:bg-white/6"
               >
                 <span className="grid size-6 shrink-0 place-items-center rounded-md bg-white/6">
                   {locating === "busy" ? (
                     <LoaderCircle size={13} className="animate-spin" />
                   ) : (
-                    <LocateFixed size={13} style={{ color: "var(--accent)" }} />
+                    <LocateFixed size={13} />
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -187,7 +187,7 @@ export function CityPicker({ value, onPick }: { value: PickedCity; onPick: (c: P
                     onMouseEnter={() => setActive(i)}
                     onClick={() => choose(p)}
                     className={cn(
-                      "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start text-[12.5px] transition-colors",
+                      "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-start text-[12px] transition-colors",
                       i === active && "bg-white/8",
                     )}
                   >

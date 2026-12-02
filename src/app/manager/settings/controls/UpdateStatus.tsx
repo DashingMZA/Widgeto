@@ -22,16 +22,13 @@ export function UpdateStatus() {
     <div className="flex items-center gap-2">
       {label && (
         <span
-          className="text-[11.5px] font-semibold"
-          style={{
-            color: pendingUpdate
-              ? "var(--accent)"
-              : status === "upToDate"
-                ? "#3ddc84"
-                : status === "error"
-                  ? "#ff6b6b"
-                  : "var(--color-ink-400)",
-          }}
+          className={
+            pendingUpdate
+              ? "text-[11.5px] font-medium text-ink-100"
+              : status === "error"
+                ? "text-[11.5px] text-[#f3a6a0]"
+                : "text-[11.5px] text-ink-400"
+          }
         >
           {label}
         </span>

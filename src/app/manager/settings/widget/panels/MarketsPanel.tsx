@@ -10,7 +10,7 @@ import {
   marketItem,
   type MarketGroup,
 } from "@/shared/markets/catalogue";
-import { Picker, Segmented, Toggle } from "@/app/manager/ui";
+import { Picker, Segmented, Toggle, cn } from "@/app/manager/ui";
 import { Field } from "../Field";
 import { useT } from "@/app/manager/i18n";
 
@@ -67,12 +67,10 @@ export function MarketsPanel({ kind }: { kind: WidgetKind }) {
           {c.symbols.map((sym, i) => (
             <span
               key={sym}
-              className="flex items-center gap-1 rounded-full py-0.5 ps-2.5 pe-1 text-[11px] font-semibold"
-              style={
-                i === 0
-                  ? { background: "var(--accent)", color: "#fff" }
-                  : { background: "rgba(255,255,255,0.08)", color: "var(--color-ink-100)" }
-              }
+              className={cn(
+                "flex items-center gap-1 rounded-md py-0.5 ps-2 pe-1 text-[11px] font-semibold",
+                i === 0 ? "bg-accent text-on-accent" : "bg-white/8 text-ink-100",
+              )}
             >
               <button
                 onClick={() => lead(sym)}
@@ -98,7 +96,6 @@ export function MarketsPanel({ kind }: { kind: WidgetKind }) {
       <div className="flex flex-col gap-2 pb-2">
         <div className="flex items-center gap-2">
           <Segmented
-            layoutId="markets-group"
             value={group}
             onChange={(g) => {
               setGroup(g);
@@ -110,7 +107,7 @@ export function MarketsPanel({ kind }: { kind: WidgetKind }) {
               { value: "fiat", label: t("Currencies") },
             ]}
           />
-          <label className="field flex h-8 min-w-0 flex-1 items-center gap-1.5 text-[12px]">
+          <label className="field flex min-w-0 flex-1 items-center gap-1.5">
             <Search size={12} className="shrink-0 text-ink-500" />
             <input
               dir="auto"
@@ -132,12 +129,10 @@ export function MarketsPanel({ kind }: { kind: WidgetKind }) {
                 onClick={() => toggle(i.symbol)}
                 disabled={full}
                 title={localName(marketItem(i.symbol), i.symbol)}
-                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition-colors disabled:opacity-30"
-                style={
-                  on
-                    ? { background: "var(--accent)", color: "#fff" }
-                    : { background: "rgba(255,255,255,0.06)", color: "var(--color-ink-300)" }
-                }
+                className={cn(
+                  "flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] transition-colors disabled:opacity-30",
+                  on ? "bg-accent text-on-accent" : "bg-white/6 text-ink-300 hover:bg-white/10",
+                )}
               >
                 <span className="font-semibold">{i.symbol}</span>
                 <span className="opacity-70">{localName(i, i.symbol)}</span>
@@ -149,7 +144,6 @@ export function MarketsPanel({ kind }: { kind: WidgetKind }) {
 
       <Field label={t("Layout")}>
         <Segmented
-          layoutId="markets-layout"
           value={c.layout}
           onChange={(layout) => set({ layout })}
           options={[
@@ -160,7 +154,6 @@ export function MarketsPanel({ kind }: { kind: WidgetKind }) {
       </Field>
       <Field label={t("Change over")}>
         <Segmented
-          layoutId="markets-period"
           value={c.period}
           onChange={(period) => set({ period })}
           options={[

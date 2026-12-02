@@ -31,7 +31,7 @@ const EASE = [0.16, 1, 0.3, 1] as const;
  * `useDesktopSync` and `useIslandSync`), so what the user picks here is the
  * first thing that appears.
  *
- * Also reachable again from Settings → About as a replay, which leaves the
+ * Also reachable again from About as a replay, which leaves the
  * desktop alone unless the user applies a different set of widgets.
  */
 export default function Onboarding({ replay = false }: { replay?: boolean }) {
@@ -148,160 +148,101 @@ export default function Onboarding({ replay = false }: { replay?: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const focusHeading = () => heading.current?.focus({ preventScroll: true });
 
-  const centred = step === "welcome" || step === "done";
   const trackAt = TRACK.findIndex((x) => x.id === step);
 
   return (
-    <motion.div
+    <motion.section
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.25, ease: EASE }}
-      className="absolute inset-0 z-650 flex overflow-hidden bg-ink-950/80 p-5 backdrop-blur-md"
+      transition={{ duration: 0.2, ease: EASE }}
+      aria-label={t("Set up Widgeto")}
+      className="absolute inset-0 z-650 flex flex-col overflow-hidden border-t border-white/6 bg-ink-900"
     >
-      {/* accent glow and a faint dot field, behind the card */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 transition-[background] duration-500"
-        style={{
-          background:
-            "radial-gradient(640px 380px at 50% 115%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%)," +
-            "radial-gradient(420px 260px at 85% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%)",
-        }}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-50"
-        style={{
-          backgroundImage: "radial-gradient(rgba(255,255,255,0.07) 1px, transparent 1px)",
-          backgroundSize: "22px 22px",
-          maskImage: "radial-gradient(ellipse 70% 60% at 50% 50%, #000 30%, transparent 80%)",
-        }}
-      />
-
-      <section
-        aria-label={t("Set up Widgeto")}
-        className="relative mx-auto my-auto flex h-full max-h-180 w-full max-w-195 flex-col overflow-hidden
-                   rounded-[28px] border border-white/7 bg-ink-900/75 backdrop-blur-2xl
-                   shadow-[0_40px_120px_-30px_rgba(0,0,0,0.95),0_1px_0_rgba(255,255,255,0.04)_inset]"
-      >
-        {/* -------------------------------------------------------- header */}
-        <header className="flex h-14 shrink-0 items-center gap-4 px-6">
-          <div
-            className={cn(
-              "flex flex-1 items-center gap-3 transition-opacity duration-300",
-              step === "welcome" && "pointer-events-none opacity-0",
-            )}
-            aria-hidden={step === "welcome"}
-          >
-            <ol className="flex flex-1 items-center gap-1.5" aria-label={t("Progress")}>
-              {TRACK.map((item, i) => {
-                const reached = i <= trackAt;
-                return (
-                  <li
-                    key={item.id}
-                    className="flex-1"
-                    aria-current={i === trackAt ? "step" : undefined}
-                  >
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      disabled={i > trackAt}
-                      onClick={() => go(STEPS.indexOf(item.id))}
-                      className="group block w-full text-start disabled:cursor-default"
-                    >
-                      <span className="block h-1 overflow-hidden rounded-full bg-white/8">
-                        <motion.span
-                          className="block h-full rounded-full"
-                          style={{ background: "var(--accent)" }}
-                          initial={false}
-                          animate={{ width: reached ? "100%" : "0%" }}
-                          transition={{ duration: still ? 0 : 0.4, ease: EASE }}
-                        />
-                      </span>
-                      <span
-                        className={cn(
-                          "mt-1.5 block text-[10.5px] font-medium transition-colors",
-                          i === trackAt
-                            ? "text-ink-100"
-                            : reached
-                              ? "text-ink-400"
-                              : "text-ink-600",
-                        )}
-                      >
-                        {t(item.label)}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-          {step !== "welcome" && step !== "done" && (
-            <button
-              className="rounded-md px-2 py-1 text-[12px] text-ink-500 transition-colors hover:text-ink-200"
-              onClick={skip}
-            >
+      {/* -------------------------------------------------------- progress */}
+      {step !== "welcome" && (
+        <header className="flex h-12 shrink-0 items-center gap-4 px-7">
+          <ol className="flex flex-1 items-center gap-5" aria-label={t("Progress")}>
+            {TRACK.map((item, i) => (
+              <li key={item.id} aria-current={i === trackAt ? "step" : undefined}>
+                <button
+                  type="button"
+                  disabled={i > trackAt}
+                  onClick={() => go(STEPS.indexOf(item.id))}
+                  className={cn(
+                    "flex items-center gap-2 rounded-sm text-[12px] transition-colors disabled:cursor-default",
+                    i === trackAt ? "font-medium text-ink-100" : "text-ink-500 enabled:hover:text-ink-200",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full transition-colors duration-300",
+                      i <= trackAt ? "bg-accent" : "bg-white/18",
+                    )}
+                  />
+                  {t(item.label)}
+                </button>
+              </li>
+            ))}
+          </ol>
+          {step !== "done" && (
+            <button className="btn btn-ghost" onClick={skip}>
               {replay ? t("Close") : t("Skip setup")}
             </button>
           )}
         </header>
+      )}
 
-        {/* ---------------------------------------------------------- body */}
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
-          <AnimatePresence mode="wait" custom={dir} initial={false}>
-            <motion.div
-              key={step}
-              custom={dir}
-              variants={{
-                enter: (d: number) => ({ opacity: 0, x: still ? 0 : d * flow * 32 }),
-                center: { opacity: 1, x: 0 },
-                exit: (d: number) => ({ opacity: 0, x: still ? 0 : d * flow * -32 }),
-              }}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ duration: still ? 0.12 : 0.26, ease: EASE }}
-              onAnimationComplete={(def) => def === "center" && focusHeading()}
-              className={cn("w-full px-9 pb-7", centred ? "my-auto pt-2" : "pt-3")}
-            >
-              {step === "welcome" && (
-                <Welcome ref={heading} onStart={next} onSkip={skip} still={still} replay={replay} />
-              )}
-              {step === "widgets" && <PickWidgets ref={heading} draft={draft} set={setDraft} />}
-              {step === "style" && <MakeItYours ref={heading} draft={draft} set={setDraft} />}
-              {step === "island" && <Island ref={heading} draft={draft} set={setDraft} />}
-              {step === "done" && (
-                <Done ref={heading} draft={draft} onFinish={finish} still={still} replay={replay} />
-              )}
-            </motion.div>
-          </AnimatePresence>
-        </div>
+      {/* ------------------------------------------------------------ body */}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
+        <AnimatePresence mode="wait" custom={dir} initial={false}>
+          <motion.div
+            key={step}
+            custom={dir}
+            variants={{
+              enter: (d: number) => ({ opacity: 0, x: still ? 0 : d * flow * 24 }),
+              center: { opacity: 1, x: 0 },
+              exit: (d: number) => ({ opacity: 0, x: still ? 0 : d * flow * -24 }),
+            }}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: still ? 0.1 : 0.2, ease: EASE }}
+            onAnimationComplete={(def) => def === "center" && focusHeading()}
+            className={cn(
+              "mx-auto w-full max-w-190 px-7",
+              step === "welcome" || step === "done" ? "my-auto py-4" : "pt-2 pb-6",
+            )}
+          >
+            {step === "welcome" && (
+              <Welcome ref={heading} onStart={next} onSkip={skip} still={still} replay={replay} />
+            )}
+            {step === "widgets" && <PickWidgets ref={heading} draft={draft} set={setDraft} />}
+            {step === "style" && <MakeItYours ref={heading} draft={draft} set={setDraft} />}
+            {step === "island" && <Island ref={heading} draft={draft} set={setDraft} />}
+            {step === "done" && <Done ref={heading} draft={draft} still={still} />}
+          </motion.div>
+        </AnimatePresence>
+      </div>
 
-        {/* -------------------------------------------------------- footer */}
-        {step !== "welcome" && (
-          <footer className="flex h-16 shrink-0 items-center gap-2 border-t border-white/6 px-6">
-            <button className="btn" onClick={back}>
-              <ArrowLeft size={14} className="rtl:-scale-x-100" /> {t("Back")}
-            </button>
-            <div className="flex-1" />
-            {step === "widgets" && (
-              <span className="me-2 text-[12px] tabular-nums text-ink-500" aria-live="polite">
-                {draft.picked.size === 0 ? t("Pick at least one") : t("{n} selected", { n: draft.picked.size })}
-              </span>
-            )}
-            {step !== "done" && (
-              <button
-                className={cn("btn btn-primary px-4", !canNext && "pointer-events-none opacity-40")}
-                onClick={next}
-                disabled={!canNext}
-              >
-                {t("Continue")} <ArrowRight size={14} className="rtl:-scale-x-100" />
-              </button>
-            )}
-          </footer>
-        )}
-      </section>
-    </motion.div>
+      {/* ---------------------------------------------------------- footer */}
+      {step !== "welcome" && (
+        <footer className="flex h-14 shrink-0 items-center gap-2 border-t border-white/6 px-7">
+          <button className="btn btn-ghost -ms-2.5" onClick={back}>
+            <ArrowLeft size={14} className="rtl:-scale-x-100" /> {t("Back")}
+          </button>
+          <div className="flex-1" />
+          {step === "widgets" && (
+            <span className="me-2 text-[12px] tabular-nums text-ink-500" aria-live="polite">
+              {draft.picked.size === 0 ? t("Pick at least one") : t("{n} selected", { n: draft.picked.size })}
+            </span>
+          )}
+          <button className="btn btn-primary h-8 px-3.5" onClick={next} disabled={!canNext}>
+            {step !== "done" ? t("Continue") : replay ? t("Apply") : t("Open my desktop")}
+            <ArrowRight size={14} className="rtl:-scale-x-100" />
+          </button>
+        </footer>
+      )}
+    </motion.section>
   );
 }

@@ -1,34 +1,24 @@
-import { Blocks, Info, Keyboard, Magnet, MonitorCog, Palette, PanelTop, Sparkles } from "lucide-react";
+import type { Tone } from "@/app/manager/ui";
+import { Info, Keyboard, LayoutGrid, MonitorCog, Palette, PanelTop, Shapes, Sparkles, type LucideIcon } from "lucide-react";
 
+/** Every page of the manager, in sidebar order, each with its own hue. "desktop" is home. */
 export const TABS = [
-  { id: "appearance", label: "Appearance", icon: Palette },
-  { id: "layout", label: "Layout & docking", icon: Magnet },
-  { id: "widgets", label: "Widgets", icon: Blocks },
-  { id: "system", label: "Desktop & system", icon: MonitorCog },
-  { id: "island", label: "Dynamic Island", icon: PanelTop },
-  { id: "ai", label: "Ask AI", icon: Sparkles },
-  { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
-  { id: "about", label: "About", icon: Info },
-] as const;
+  { id: "desktop", label: "Desktop", icon: LayoutGrid, tone: { hue: 255 } },
+  { id: "island", label: "Dynamic Island", icon: PanelTop, tone: { hue: 295 } },
+  { id: "appearance", label: "Appearance", icon: Palette, tone: { hue: 355 } },
+  { id: "layout", label: "Layout", icon: Shapes, tone: { hue: 60 } },
+  { id: "ai", label: "AI", icon: Sparkles, tone: { hue: 185 } },
+  { id: "shortcuts", label: "Shortcuts", icon: Keyboard, tone: { hue: 148 } },
+  { id: "system", label: "General", icon: MonitorCog, tone: { hue: 260, chroma: 0.35 } },
+  { id: "about", label: "About", icon: Info, tone: { hue: 225 } },
+] as const satisfies readonly { id: string; label: string; icon: LucideIcon; tone: Tone }[];
 
 export type TabId = (typeof TABS)[number]["id"];
-
-export const BLURB = {
-  appearance: "Tune the glass, the accent and the density of your widgets.",
-  layout: "Control how your widgets snap, dock and arrange themselves.",
-  widgets: "Shared formats, and where your live data comes from.",
-  system: "How Widgeto and your widgets behave on your desktop.",
-  island: "Where the island sits, how it looks, and what it shows.",
-  ai: "Ask Claude, OpenAI or a local model from the island. Keys stay in Windows Credential Manager.",
-  shortcuts: "Everything you can do without touching the mouse.",
-  about: "Version, what it is built on, and what to send if something breaks.",
-} as const satisfies Record<TabId, string>;
 
 export const SHORTCUTS = [
   { combo: "Ctrl+,", what: "Open settings" },
   { combo: "Ctrl+G", what: "Auto-arrange the desktop" },
   { combo: "Ctrl+D", what: "Dock everything to zones" },
-  { combo: "Close window", what: "Keeps Widgeto running in the tray" },
   { combo: "Ctrl+L", what: "Lock / unlock every widget" },
-  { combo: "Esc", what: "Close the current overlay" },
+  { combo: "Esc", what: "Back to the desktop page" },
 ] as const;

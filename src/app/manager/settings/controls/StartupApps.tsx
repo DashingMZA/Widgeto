@@ -45,11 +45,11 @@ export function StartupApps() {
   };
 
   return (
-    <div className="px-4 py-3">
+    <div className="px-3.5 py-2.5">
       <div className="mb-2 flex items-start justify-between gap-6">
         <div className="min-w-0">
-          <div className="text-[13px] font-medium text-ink-100">{t("Open apps at startup")}</div>
-          <div className="mt-0.5 text-[11.5px] leading-relaxed text-ink-500">
+          <div className="text-[12.5px] text-ink-100">{t("Open apps at startup")}</div>
+          <div className="mt-0.5 text-[11px] leading-[1.45] text-ink-500">
             {t("When Windows starts, Widgeto opens these one after another, top to bottom.")}
           </div>
         </div>
@@ -59,11 +59,11 @@ export function StartupApps() {
       </div>
 
       {registered === false && apps.length > 0 && (
-        <div className="mb-2 flex items-center gap-2 rounded-lg border border-amber-300/15 bg-amber-300/6 px-2.5 py-1.5 text-[11.5px] text-amber-100/90">
-          <TriangleAlert size={13} className="shrink-0 text-amber-300" />
+        <div className="mb-2 flex items-center gap-2 rounded-md bg-white/6 py-1 ps-2.5 pe-1 text-[11.5px] text-ink-200">
+          <TriangleAlert size={13} className="shrink-0 text-ink-400" />
           <span className="min-w-0 flex-1">{t("Launch at login is off, so these won’t open on their own.")}</span>
           <button
-            className="btn h-6 shrink-0 px-2 text-[11px]"
+            className="btn h-6 text-[11px]"
             onClick={async () => {
               const on = await setAutostart(true);
               setRegistered(on);
@@ -84,7 +84,7 @@ export function StartupApps() {
 
       <div className="mt-3 flex items-center justify-between gap-6">
         <div className="min-w-0">
-          <div className="text-[12px] font-medium text-ink-100">{t("Time between apps")}</div>
+          <div className="text-[12.5px] text-ink-100">{t("Time between apps")}</div>
           <div className="mt-0.5 text-[11px] text-ink-500">
             {t("A short pause keeps the first few seconds after login from bogging down.")}
           </div>

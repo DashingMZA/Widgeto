@@ -1,51 +1,49 @@
-import { RotateCcw } from "lucide-react";
-import { Picker, SettingGroup, SettingRow, Toggle } from "@/app/manager/ui";
+import { Choices, ConfirmButton, Page, SettingGroup, SettingRow, Toggle } from "@/app/manager/ui";
+import { PageIcon } from "@/app/manager/settings/PageIcon";
 import { useApp, DEFAULT_SETTINGS } from "@/app/manager/store";
 import { setAlwaysOnTop } from "@/app/manager/lib/window";
 import { setStartInTray } from "@/app/manager/desktop/startup";
+import { LayerPreview } from "@/app/manager/preview/LayerPreview";
+import type { Settings } from "@/shared/types/settings";
 import { AutostartToggle } from "../controls/AutostartToggle";
+import { DataStatus } from "../controls/DataStatus";
 import { StartupApps } from "../controls/StartupApps";
-import { HotkeyField } from "../controls/HotkeyField";
 import { UpdateStatus } from "../controls/UpdateStatus";
 import { useT } from "@/app/manager/i18n";
 
 /** What "Restore defaults" puts back — the sliders, not the startup list someone built. */
-const { startupApps: _apps, startupAppsGap: _gap, ...PREFERENCE_DEFAULTS } = DEFAULT_SETTINGS;
+const { startupApps: _apps, startupAppsGap: _gap, onboarded: _seen, ...PREFERENCE_DEFAULTS } = DEFAULT_SETTINGS;
 
 export function SystemTab() {
   const t = useT();
   const s = useApp((st) => st.settings);
   const update = useApp((st) => st.update);
-  const openAll = useApp((st) => st.openAll);
-  const closeAll = useApp((st) => st.closeAll);
   const reset = useApp((st) => st.reset);
 
   return (
-    <>
-      <SettingGroup title={t("Widgets on the desktop")}>
-        <SettingRow title={t("Desktop layer")} hint={t("Where your widgets sit relative to other windows.")}>
-          <Picker
+    <Page icon={<PageIcon id="system" size={34} vivid />} title={t("General")} blurb={t("How Widgeto and your widgets behave on your desktop.")}>
+      <SettingGroup title={t("Windows")}>
+        <SettingRow stack title={t("Desktop layer")} hint={t("Where your widgets sit relative to other windows.")}>
+          <Choices<Settings["layer"]>
+            label={t("Desktop layer")}
             value={s.layer}
             onChange={(v) => update({ layer: v })}
             options={[
-              { value: "desktop", label: t("On desktop") },
-              { value: "normal", label: t("Normal") },
-              { value: "top", label: t("Always on top") },
+              { value: "desktop", label: t("On the desktop"), preview: <LayerPreview layer="desktop" /> },
+              { value: "normal", label: t("Like a window"), preview: <LayerPreview layer="normal" /> },
+              { value: "top", label: t("Above everything"), preview: <LayerPreview layer="top" /> },
             ]}
           />
         </SettingRow>
-        <SettingRow title={t("Show every widget")} hint={t("Spawn a desktop window for all of them.")}>
-          <button className="btn" onClick={openAll}>
-            {t("Show all")}
-          </button>
-        </SettingRow>
-        <SettingRow
-          title={t("Clear the desktop")}
-          hint={t("Closes every widget window, so a hidden widget costs no memory. Nothing is deleted.")}
-        >
-          <button className="btn" onClick={closeAll}>
-            {t("Hide all")}
-          </button>
+        <SettingRow title={t("Keep this manager above other windows")}>
+          <Toggle
+            checked={s.managerAlwaysOnTop}
+            label={t("Keep this manager above other windows")}
+            onChange={(v) => {
+              update({ managerAlwaysOnTop: v });
+              setAlwaysOnTop(v);
+            }}
+          />
         </SettingRow>
       </SettingGroup>
 
@@ -62,6 +60,7 @@ export function SystemTab() {
         >
           <Toggle
             checked={s.startInTray}
+            label={t("Start in the tray")}
             onChange={(v) => {
               update({ startInTray: v });
               void setStartInTray(v);
@@ -71,60 +70,46 @@ export function SystemTab() {
         <StartupApps />
       </SettingGroup>
 
-      <SettingGroup title={t("Updates")}>
+      <SettingGroup title={t("Updates and data")}>
         <SettingRow
           title={t("Check for updates automatically")}
           hint={t("Looks for a new version shortly after Widgeto starts.")}
         >
           <Toggle
             checked={s.autoUpdateEnabled}
+            label={t("Check for updates automatically")}
             onChange={(v) => update({ autoUpdateEnabled: v })}
           />
         </SettingRow>
         <SettingRow title={t("Check for updates now")}>
           <UpdateStatus />
         </SettingRow>
-      </SettingGroup>
-
-      <SettingGroup title={t("Quick capture")}>
         <SettingRow
-          title={t("Capture hotkey")}
-          hint={t("Opens a one-line bar that appends to your Notes widget.")}
+          title={t("Weather and Markets")}
+          hint={t("Updates automatically in the background — nothing to install or run.")}
         >
-          <HotkeyField field="captureHotkey" />
+          <DataStatus />
         </SettingRow>
       </SettingGroup>
 
-      <SettingGroup title={t("Manager window")}>
-        <SettingRow title={t("Always on top")} hint={t("Keep this manager above other windows.")}>
-          <Toggle
-            checked={s.managerAlwaysOnTop}
-            onChange={(v) => {
-              update({ managerAlwaysOnTop: v });
-              setAlwaysOnTop(v);
-            }}
-          />
-        </SettingRow>
-      </SettingGroup>
-
-      <SettingGroup title={t("Danger zone")}>
-        <SettingRow
-          title={t("Reset everything")}
-          hint={t("Restore the default widgets and default settings.")}
-        >
-          <button className="btn text-red-300/90 hover:bg-red-500/15" onClick={reset}>
-            <RotateCcw size={13} /> {t("Reset")}
-          </button>
-        </SettingRow>
+      <SettingGroup title={t("Reset")}>
         <SettingRow
           title={t("Restore default preferences")}
           hint={t("Keeps your widgets, resets the sliders.")}
         >
-          <button className="btn" onClick={() => update(PREFERENCE_DEFAULTS)}>
+          <ConfirmButton confirm={t("Click again to restore")} onConfirm={() => update(PREFERENCE_DEFAULTS)}>
             {t("Restore defaults")}
-          </button>
+          </ConfirmButton>
+        </SettingRow>
+        <SettingRow
+          title={t("Reset everything")}
+          hint={t("Restore the default widgets and default settings.")}
+        >
+          <ConfirmButton confirm={t("Click again to reset")} onConfirm={reset}>
+            {t("Reset")}
+          </ConfirmButton>
         </SettingRow>
       </SettingGroup>
-    </>
+    </Page>
   );
 }

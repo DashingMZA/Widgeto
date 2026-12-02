@@ -1,40 +1,43 @@
 import type { ReactNode } from "react";
-import { motion } from "motion/react";
 import { cn } from "./cn";
 
 export function Segmented<T extends string>({
   value,
   onChange,
   options,
-  layoutId,
+  fill = false,
+  label,
 }: {
   value: T;
   onChange: (v: T) => void;
-  options: { value: T; label: ReactNode; title?: string }[];
-  layoutId?: string;
+  options: readonly { value: T; label: ReactNode; title?: string }[];
+  /** stretch across the space it is given, every segment the same width */
+  fill?: boolean;
+  label?: string;
 }) {
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-[10px] border border-white/6 bg-white/3 p-0.5">
+    <div
+      role="group"
+      aria-label={label}
+      className={cn("items-center gap-0.5 rounded-md bg-black/25 p-0.5", fill ? "flex" : "inline-flex")}
+    >
       {options.map((o) => {
         const active = o.value === value;
         return (
           <button
             key={o.value}
+            type="button"
             title={o.title}
+            aria-pressed={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "relative h-7 rounded-lg px-2.5 text-[12px] font-medium transition-colors duration-150",
-              active ? "text-white" : "text-ink-400 hover:text-ink-200",
+              "flex h-6.5 items-center justify-center gap-1.5 rounded-[5px] px-2.5 text-[12px] font-medium",
+              "whitespace-nowrap transition-colors duration-150",
+              fill && "flex-1 px-1",
+              active ? "bg-(--accent-soft) text-accent-text" : "text-ink-400 hover:bg-white/5 hover:text-ink-200",
             )}
           >
-            {active && (
-              <motion.span
-                layoutId={layoutId ?? "seg"}
-                transition={{ type: "spring", stiffness: 520, damping: 38 }}
-                className="absolute inset-0 rounded-lg bg-white/9 shadow-[0_1px_0_rgba(255,255,255,0.07)_inset]"
-              />
-            )}
-            <span className="relative z-10 flex items-center gap-1.5">{o.label}</span>
+            {o.label}
           </button>
         );
       })}

@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, Heart, Loader2, Pause, Play, Plus, Search } fro
 import { useApp } from "@/app/manager/store";
 import { handleRadio, useRadioLocal } from "@/app/manager/radio/host";
 import { configOf } from "@/shared/widgets/config";
-import { Segmented } from "@/app/manager/ui";
+import { Segmented, Toggle, cn } from "@/app/manager/ui";
 import { RADIO_PRESETS } from "@/shared/radio/presets";
 import { isFavorite, stationMeta, type Station } from "@/shared/radio/protocol";
 import { StationIcon } from "@/shared/radio/StationIcon";
@@ -25,14 +25,20 @@ export function MusicPanel({ kind }: { kind: WidgetKind }) {
         <Segmented
           value={c.source}
           onChange={(v) => setConfig(kind, { source: v })}
-          layoutId="music-source"
           options={[
             { value: "media", label: t("System media") },
             { value: "radio", label: t("Radio") },
           ]}
         />
       </Field>
-      <div className="my-1 h-px bg-white/6" />
+      {c.source === "media" && (
+        <Field
+          label={t("Lyrics")}
+          hint={t("Lines follow the song, between its title and the seek bar. Song titles and artists are looked up on LRCLIB.")}
+        >
+          <Toggle checked={c.lyrics} onChange={(v) => setConfig(kind, { lyrics: v })} label={t("Lyrics")} />
+        </Field>
+      )}
       <NowPlaying />
       <Favorites />
       <AddCustom />
@@ -50,8 +56,10 @@ function PlayButton({ station }: { station: Station }) {
     <button
       title={on ? t("Stop") : t("Play")}
       onClick={() => handleRadio(on ? { type: "stop" } : { type: "play", station })}
-      className="grid size-6 shrink-0 place-items-center rounded-full transition-colors"
-      style={on ? { background: "var(--accent)", color: "#fff" } : { background: "rgba(255,255,255,0.07)" }}
+      className={cn(
+        "grid size-6 shrink-0 place-items-center rounded-full transition-colors",
+        on ? "bg-accent text-on-accent" : "bg-white/8 hover:bg-white/14",
+      )}
     >
       {here && r.buffering ? (
         <Loader2 size={11} className="animate-spin" />
@@ -70,20 +78,20 @@ function StationRow({ station, children }: { station: Station; children?: ReactN
   const fav = isFavorite(r, station.id);
   const meta = stationMeta(station);
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-white/6 bg-white/2 px-2 py-1.5">
+    <div className="flex items-center gap-2 rounded-md bg-black/18 px-2 py-1.5">
       <StationIcon station={station} size={24} radius={6} />
       <div className="min-w-0 flex-1">
         <div dir="auto" className="truncate text-start text-[11.5px] font-medium text-ink-100">
           {station.name}
         </div>
-        {meta && <div className="truncate text-[10px] text-ink-500">{meta}</div>}
+        {meta && <div className="truncate text-[10.5px] text-ink-500">{meta}</div>}
       </div>
       {children}
       <button
         title={fav ? t("Remove from favorites") : t("Add to favorites")}
         onClick={() => handleRadio({ type: "favorite", station })}
         className="shrink-0 transition-colors"
-        style={{ color: fav ? "var(--accent)" : "var(--color-ink-600)" }}
+        style={{ color: fav ? "var(--color-accent-text)" : "var(--color-ink-500)" }}
       >
         <Heart size={12} className={fav ? "fill-current" : ""} />
       </button>
@@ -104,7 +112,7 @@ function NowPlaying() {
           <div dir="auto" className="truncate text-start text-[12px] font-semibold text-ink-100">
             {r.station.name}
           </div>
-          <div dir="auto" className="truncate text-start text-[10.5px] text-ink-500">
+          <div dir="auto" className="truncate text-start text-[11px] text-ink-500">
             {r.error ?? (r.buffering ? t("Connecting…") : r.playing ? (r.nowTitle ?? t("Live")) : t("Stopped"))}
           </div>
         </div>
@@ -118,10 +126,10 @@ function Favorites() {
   const t = useT();
   const r = useRadioLocal();
   return (
-    <div className="py-1.5">
-      <div className="mb-1.5 text-[12px] font-medium text-ink-100">
+    <div className="py-2.5">
+      <div className="mb-1.5 text-[12.5px] text-ink-100">
         {t("Favorites")}
-        <span className="ms-1.5 text-[10.5px] text-ink-500">{t("next and previous step through these")}</span>
+        <span className="ms-1.5 text-[11px] text-ink-500">{t("next and previous step through these")}</span>
       </div>
       <div className="space-y-1">
         {r.favorites.map((s, i) => (
@@ -171,7 +179,7 @@ function AddCustom() {
     <Field label={t("Add a stream")} hint={t("Any Icecast or Shoutcast link, or an .mp3 / .aac stream.")} stack>
       <div className="flex items-center gap-1.5">
         <input
-          className="field h-7 w-24 text-[12px]"
+          className="field w-24"
           placeholder={t("Name")}
           value={name}
           dir="auto"
@@ -180,13 +188,13 @@ function AddCustom() {
         />
         <input
           dir="ltr"
-          className="field h-7 flex-1 text-[12px]"
+          className="field min-w-0 flex-1"
           placeholder="https://stream.example.com/live"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
         />
-        <button className="btn h-7 px-2" onClick={add} disabled={!ok} title={t("Add to favorites")}>
+        <button className="btn size-7.5 px-0" onClick={add} disabled={!ok} title={t("Add to favorites")}>
           <Plus size={13} />
         </button>
       </div>
@@ -206,7 +214,7 @@ function Browse() {
       <div className="relative mb-2">
         <Search size={12} className="pointer-events-none absolute top-1/2 start-2.5 -translate-y-1/2 text-ink-500" />
         <input
-          className="field h-7 ps-7 text-[12px]"
+          className="field ps-7.5"
           placeholder={t("Search by name")}
           value={text}
           dir="auto"
@@ -218,8 +226,7 @@ function Browse() {
           <button
             key={x.id}
             onClick={() => setPreset(x.id)}
-            className="chip transition-colors"
-            style={x.id === preset ? { background: "var(--accent)", color: "#fff", borderColor: "transparent" } : undefined}
+            className={cn("chip transition-colors", x.id === preset ? "bg-accent text-on-accent" : "hover:text-ink-100")}
           >
             {t(x.label)}
           </button>
@@ -231,7 +238,7 @@ function Browse() {
             <Loader2 size={12} className="animate-spin" /> {t("Looking…")}
           </div>
         )}
-        {res.error && <div className="px-1 py-2 text-[11px] text-red-300/80">{res.error}</div>}
+        {res.error && <div className="px-1 py-2 text-[11px] text-[#f3a6a0]">{res.error}</div>}
         {!res.loading && !res.error && res.stations.length === 0 && (
           <div className="px-1 py-2 text-[11px] text-ink-500">{t("No stations match.")}</div>
         )}

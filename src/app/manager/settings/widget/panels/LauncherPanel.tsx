@@ -12,10 +12,10 @@ export function LauncherPanel({ kind }: { kind: WidgetKind }) {
   const c = configOf("launcher", stored);
 
   return (
-    <div className="py-1.5">
-      <div className="mb-1.5 text-[12px] font-medium text-ink-100">
+    <div className="py-2.5">
+      <div className="mb-1.5 text-[12.5px] text-ink-100">
         {t("Shortcuts")}
-        <span className="ms-1.5 text-[10.5px] text-ink-500">
+        <span className="ms-1.5 text-[11px] text-ink-500">
           {t("apps, sites, files or folders — the first ones fit on the widget")}
         </span>
       </div>

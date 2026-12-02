@@ -2,38 +2,44 @@ import { useApp } from "@/app/manager/store";
 import { configOf } from "@/shared/widgets/config";
 import type { WidgetKind } from "@/shared/types/widget";
 import { Field } from "../Field";
-import { Range } from "@/app/manager/ui";
+import { Choices, Range } from "@/app/manager/ui";
+import { WidgetTile } from "@/app/manager/preview/WidgetTile";
 import { useT } from "@/app/manager/i18n";
 
 export function PetPanel({ kind }: { kind: WidgetKind }) {
   const t = useT();
   const stored = useApp((s) => s.widgets.find((w) => w.kind === kind)?.config);
+  const theme = useApp((s) => s.widgets.find((w) => w.kind === kind)?.theme);
   const setConfig = useApp((s) => s.setConfig);
   const c = configOf("pet", stored);
 
   return (
     <>
       <Field label={t("Species")} stack>
-        <div className="flex gap-1">
-          {(["cat", "bun", "blob", "fox"] as const).map((sp) => (
-            <button
-              key={sp}
-              onClick={() => setConfig(kind, { species: sp })}
-              className="flex-1 rounded-lg py-1.5 text-[11px] font-semibold capitalize transition-colors"
-              style={
-                c.species === sp
-                  ? { background: "var(--accent)", color: "#fff" }
-                  : { background: "rgba(255,255,255,0.06)", color: "var(--color-ink-400)" }
-              }
-            >
-              {t(sp)}
-            </button>
-          ))}
-        </div>
+        <Choices
+          label={t("Species")}
+          value={c.species}
+          onChange={(species) => setConfig(kind, { species })}
+          options={(["cat", "bun", "blob", "fox"] as const).map((sp) => ({
+            value: sp,
+            label: t(sp),
+            preview: (
+              <span className="grid place-items-center rounded-[7px] bg-black/25 py-2">
+                <WidgetTile
+                  kind="pet"
+                  size={44}
+                  accent="transparent"
+                  theme={theme}
+                  config={{ ...c, species: sp }}
+                />
+              </span>
+            ),
+          }))}
+        />
       </Field>
       <Field label={t("Name")}>
         <input
-          className="field h-7 w-32 text-[12px]"
+          className="field w-32"
           dir="auto"
           value={c.name}
           maxLength={14}
@@ -41,7 +47,7 @@ export function PetPanel({ kind }: { kind: WidgetKind }) {
         />
       </Field>
       <Field label={t("Colour")}>
-        <div className="w-40">
+        <div className="w-38">
           <Range
             min={0}
             max={359}

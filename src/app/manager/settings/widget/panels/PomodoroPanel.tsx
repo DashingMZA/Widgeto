@@ -21,7 +21,7 @@ export function PomodoroPanel({ kind }: { kind: WidgetKind }) {
         ] as const
       ).map(([key, label, min, max]) => (
         <Field key={key} label={t(label)}>
-          <div className="w-40">
+          <div className="w-38">
             <Range
               min={min}
               max={max}

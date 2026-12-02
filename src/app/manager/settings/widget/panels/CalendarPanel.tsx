@@ -31,10 +31,10 @@ export function CalendarPanel({ kind }: { kind: WidgetKind }) {
 
   return (
     <>
-      <div className="py-1.5">
-        <div className="mb-1.5 text-[12px] font-medium text-ink-100">
+      <div className="py-2.5">
+        <div className="mb-1.5 text-[12.5px] text-ink-100">
           {t("Calendar files")}
-          <span className="ms-1.5 text-[10.5px] text-ink-500">
+          <span className="ms-1.5 text-[11px] text-ink-500">
             {t(".ics exported from any calendar app")}
           </span>
         </div>
@@ -43,7 +43,7 @@ export function CalendarPanel({ kind }: { kind: WidgetKind }) {
           {c.sources.map((path) => (
             <div
               key={path}
-              className="flex items-center gap-2 rounded-lg border border-white/6 bg-white/2 px-2 py-1.5"
+              className="flex items-center gap-2 rounded-md bg-black/18 px-2 py-1.5"
             >
               <span dir="auto" className="min-w-0 flex-1 truncate text-start text-[11px] text-ink-300" title={path}>
                 {path.split(/[\/]/).pop()}
@@ -53,7 +53,7 @@ export function CalendarPanel({ kind }: { kind: WidgetKind }) {
                 onClick={() =>
                   setConfig(kind, { sources: c.sources.filter((p) => p !== path) })
                 }
-                className="shrink-0 text-ink-600 transition-colors hover:text-red-300"
+                className="shrink-0 text-ink-600 transition-colors hover:text-ink-100"
               >
                 <X size={12} />
               </button>
@@ -66,13 +66,13 @@ export function CalendarPanel({ kind }: { kind: WidgetKind }) {
           )}
         </div>
 
-        <button className="btn h-7 px-2 text-[12px]" onClick={pick}>
+        <button className="btn" onClick={pick}>
           <Plus size={12} /> {t("Add .ics file")}
         </button>
       </div>
 
       <Field label={t("Look ahead")} hint={t("How far forward events are collected.")}>
-        <div className="w-40">
+        <div className="w-38">
           <Range
             min={1}
             max={60}
