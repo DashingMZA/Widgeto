@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, KeyRound, LoaderCircle, RefreshCw } from "lucide-react";
 import { Page, Segmented, SettingGroup, SettingRow, Toggle } from "@/app/manager/ui";
 import { PageIcon } from "@/app/manager/settings/PageIcon";
@@ -231,6 +231,8 @@ function ModelRow({ provider }: { provider: AiProvider }) {
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => setDraft(saved), [saved]);
+  const typed = useRef(draft);
+  typed.current = draft;
 
   const commit = (v: string) => {
     const m = v.trim();
@@ -245,7 +247,8 @@ function ModelRow({ provider }: { provider: AiProvider }) {
       setFound(ids.length ? ids : found);
       setState("idle");
       setNote(ids.length ? t("{n} found", { n: ids.length }) : t("none found"));
-      if (!saved && ids[0]) {
+      // unless one was typed while this was asking
+      if (!typed.current.trim() && ids[0]) {
         setDraft(ids[0]);
         commit(ids[0]);
       }
