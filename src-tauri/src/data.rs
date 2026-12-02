@@ -236,12 +236,13 @@ pub async fn weather(
             .daily
             .time
             .iter()
-            .enumerate()
-            .map(|(i, day)| DayForecast {
+            .zip(&w.daily.weather_code)
+            .zip(w.daily.temperature_2m_max.iter().zip(&w.daily.temperature_2m_min))
+            .map(|((day, &code), (hi, lo))| DayForecast {
                 day: weekday(day),
-                icon: condition(w.daily.weather_code[i]).1.to_string(),
-                hi_c: w.daily.temperature_2m_max[i].round() as i64,
-                lo_c: w.daily.temperature_2m_min[i].round() as i64,
+                icon: condition(code).1.to_string(),
+                hi_c: hi.round() as i64,
+                lo_c: lo.round() as i64,
             })
             .collect();
 

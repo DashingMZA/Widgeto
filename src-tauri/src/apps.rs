@@ -219,7 +219,11 @@ fn web_host(t: &str) -> Option<String> {
 
 /// Apps, files and folders — anything the shell can give an icon for.
 fn is_shell_target(t: &str) -> bool {
-    if t.len() > APPS_FOLDER.len() && t[..APPS_FOLDER.len()].eq_ignore_ascii_case(APPS_FOLDER) {
+    // `get`, since the prefix's length can land inside a letter of another script
+    let is_app = t
+        .get(..APPS_FOLDER.len())
+        .is_some_and(|p| p.eq_ignore_ascii_case(APPS_FOLDER));
+    if is_app && t.len() > APPS_FOLDER.len() {
         return true;
     }
     let p = std::path::Path::new(t);
@@ -488,6 +492,15 @@ mod tests {
         assert_eq!(web_host("http://user@Example.com:8080?q=1").as_deref(), Some("example.com"));
         assert_eq!(web_host(r"C:\Apps\tool.exe"), None);
         assert_eq!(web_host(r"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"), None);
+    }
+
+    #[test]
+    fn a_path_in_another_script_is_not_cut_mid_letter() {
+        assert!(is_shell_target(&format!("{APPS_FOLDER}Some.App")));
+        for pad in 0..4 {
+            let path = format!("{}{}", "x".repeat(pad), "پوشه من ".repeat(6));
+            assert!(!is_shell_target(&path));
+        }
     }
 
     #[tokio::test]
