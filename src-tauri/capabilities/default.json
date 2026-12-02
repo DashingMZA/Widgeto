@@ -41,7 +41,13 @@
     "core:window:allow-current-monitor",
     "core:window:allow-primary-monitor",
     "core:window:allow-monitor-from-point",
-    "opener:allow-open-url",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://github.com/mxqius/widgeto" },
+        { "url": "https://mxqius.github.io/Widgeto/" }
+      ]
+    },
     "core:app:default",
     "autostart:allow-enable",
     "autostart:allow-disable",
