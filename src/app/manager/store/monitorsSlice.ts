@@ -66,7 +66,10 @@ export const createMonitorsSlice: Slice<MonitorsSlice> = (set, get) => ({
     const m = mode ?? settings.arrangeMode;
     const next = [...widgets];
     areas.forEach((a, di) => {
-      const onThis = widgets.filter((w) => w.display === di && w.open && !w.locked);
+      const onThis = widgets.filter(
+        // a widget whose display is unplugged is shown on the first one
+        (w) => (areas[w.display] ? w.display : 0) === di && w.open && !w.locked,
+      );
       if (!onThis.length) return;
       const items = onThis.map((w) => {
         const [ww, wh] = sizeOf(w.kind, w.size);

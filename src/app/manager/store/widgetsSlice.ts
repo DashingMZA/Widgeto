@@ -1,8 +1,9 @@
 import type { SizeKey, WidgetInstance, WidgetKind } from "@/shared/types/widget";
-import { BROWSER_AREA } from "@/shared/desktop/area";
+import { BROWSER_AREA, type Area } from "@/shared/desktop/area";
 import { WIDGET_KINDS, sizeOf } from "@/shared/widgets/kinds";
 import { dockPosition } from "@/shared/layout/snap";
 import { DEFAULT_SETTINGS } from "@/shared/settings/defaults";
+import { clamp } from "@/shared/lib/math";
 import type { Slice, WidgetsSlice } from "./types";
 
 /**
@@ -70,6 +71,17 @@ function merged(w: WidgetInstance, over: Partial<WidgetInstance>): WidgetInstanc
   return w;
 }
 
+/** The widget, moved only as far as it takes to be wholly on its display. */
+export function onScreen(w: WidgetInstance, areas: Area[]): WidgetInstance {
+  const a = areas[w.display] ?? areas[0];
+  if (!a) return w;
+  const [ww, wh] = sizeOf(w.kind, w.size);
+  return merged(w, {
+    x: clamp(w.x, 0, Math.max(0, a.w - ww)),
+    y: clamp(w.y, 0, Math.max(0, a.h - wh)),
+  });
+}
+
 export const createWidgetsSlice: Slice<WidgetsSlice> = (set, get) => ({
   widgets: seed(),
   zTop: WIDGET_KINDS.length,
@@ -87,7 +99,11 @@ export const createWidgetsSlice: Slice<WidgetsSlice> = (set, get) => ({
     }),
 
   setDisplay: (kind, display) =>
-    set({ widgets: patch(get().widgets, kind, (w) => ({ ...w, display, dock: null })) }),
+    set({
+      widgets: patch(get().widgets, kind, (w) =>
+        onScreen({ ...w, display, dock: null }, get().areas),
+      ),
+    }),
 
   setSize: (kind, size) => {
     const { settings, areas } = get();
@@ -95,17 +111,14 @@ export const createWidgetsSlice: Slice<WidgetsSlice> = (set, get) => ({
       widgets: patch(get().widgets, kind, (w) => {
         if (w.size === size) return w;
         const next = { ...w, size };
-        if (w.dock) {
-          const a = areas[w.display] ?? areas[0];
-          const [ww, wh] = sizeOf(w.kind, size);
-          if (a) {
-            Object.assign(
-              next,
-              dockPosition(w.dock, { x: w.x, y: w.y, w: ww, h: wh }, a, settings.margin),
-            );
-          }
-        }
-        return next;
+        if (!w.dock) return onScreen(next, areas);
+        const a = areas[w.display] ?? areas[0];
+        if (!a) return next;
+        const [ww, wh] = sizeOf(w.kind, size);
+        return {
+          ...next,
+          ...dockPosition(w.dock, { x: w.x, y: w.y, w: ww, h: wh }, a, settings.margin),
+        };
       }),
     });
     if (settings.autoArrange) get().autoArrangeNow();
@@ -152,12 +165,17 @@ export const createWidgetsSlice: Slice<WidgetsSlice> = (set, get) => ({
     set({ zTop: z, widgets: patch(get().widgets, kind, (w) => ({ ...w, z })) });
   },
 
-  // a reset starts the desktop over, not the first-run setup
+  // a reset starts the desktop over, not the first-run setup, nor what is
+  // registered with Windows
   reset: () =>
     set({
       widgets: seed(),
       zTop: WIDGET_KINDS.length,
-      settings: { ...DEFAULT_SETTINGS, onboarded: get().settings.onboarded },
+      settings: {
+        ...DEFAULT_SETTINGS,
+        onboarded: get().settings.onboarded,
+        launchAtLogin: get().settings.launchAtLogin,
+      },
     }),
 
   closeAll: () =>

@@ -1,5 +1,6 @@
 import { BUILTIN_PROFILES, snapshot } from "@/app/manager/desktop/profiles";
 import { uid } from "@/shared/lib/math";
+import { onScreen } from "./widgetsSlice";
 import type { ProfilesSlice, Slice } from "./types";
 
 export const createProfilesSlice: Slice<ProfilesSlice> = (set, get) => ({
@@ -11,13 +12,13 @@ export const createProfilesSlice: Slice<ProfilesSlice> = (set, get) => ({
     if (!prof) return;
 
     if (prof.entries) {
-      // a saved profile restores exact geometry
+      // a saved profile restores exact geometry, as far as this screen has room
       const entries = prof.entries;
       set({
         activeProfile: id,
         widgets: get().widgets.map((w) => {
           const e = entries[w.kind];
-          return e ? { ...w, ...e } : { ...w, open: false };
+          return e ? onScreen({ ...w, ...e }, get().areas) : { ...w, open: false };
         }),
       });
       return;
