@@ -71,7 +71,11 @@ export default function ManagerUI() {
     const onKey = (e: KeyboardEvent) => {
       if (onboarding || e.defaultPrevented) return;
       const typing =
-        e.target instanceof HTMLElement && ["INPUT", "TEXTAREA"].includes(e.target.tagName);
+        // a switch, a choice or a slider is an input too, but nothing is typed in it
+        e.target instanceof HTMLElement &&
+        e.target.matches(
+          "textarea, input:not([type=radio], [type=checkbox], [type=range], [type=color], [type=button])",
+        );
 
       if (e.key === "Escape" && !typing) {
         // a dialog or an open list takes Esc for itself
