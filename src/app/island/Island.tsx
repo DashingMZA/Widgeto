@@ -377,11 +377,11 @@ export default function Island() {
         await new Promise((done) => setTimeout(done, FOLD_MS));
       }
       const hint = t("Drag over the text to copy · Esc to cancel");
-      const out = await readText("ocr_pick", { hint, rtl: isRtl(getLang()) });
+      const out = await readText("ocr_pick", { hint, rtl: isRtl(getLang()), accent: cfg.accent });
       setPicking(false);
       if (out) push(out);
     },
-    [push],
+    [push, cfg.accent],
   );
   useTauriEvent<null>(ISLAND_EVT.ocr, () => void readScreen(false));
 

@@ -49,6 +49,7 @@ pub async fn ocr_pick(
     window: tauri::WebviewWindow,
     hint: String,
     rtl: bool,
+    accent: String,
 ) -> Result<Option<Found>, String> {
     if PICKING.swap(true, Ordering::SeqCst) {
         return Ok(None);
@@ -62,7 +63,7 @@ pub async fn ocr_pick(
     run(window, move |owner| {
         let picked = {
             let _done = Done;
-            native::pick(&hint, rtl)?
+            native::pick(&hint, rtl, &accent)?
         };
         picked.map(|image| native::read_and_copy(&image, owner)).transpose()
     })
@@ -417,12 +418,12 @@ mod native {
         /// the monitor the pointer was on, which shows the hint
         home: RECT,
         dpi: i32,
+        /// what the selection is outlined in
+        accent: COLORREF,
     }
 
     /// Anything smaller was a click, not a selection.
     const MIN_DRAG: i32 = 6;
-    /// The selection's outline sits just outside it.
-    const EDGE: i32 = 2;
 
     impl Overlay {
         fn selection(&self) -> Option<RECT> {
@@ -442,10 +443,16 @@ mod native {
             }
         }
 
+        /// How thick the outline is: a hairline, on any display. It sits just
+        /// outside the selection.
+        fn edge(&self) -> i32 {
+            (self.dpi / 96).max(1)
+        }
+
         /// Repaint what changes when the selection does.
         fn touch(&self, hwnd: HWND) {
             if let Some(r) = self.selection() {
-                let r = grown(r, EDGE + 1);
+                let r = grown(r, self.edge() + 1);
                 let _ = unsafe { InvalidateRect(Some(hwnd), Some(&r), false) };
             }
         }
@@ -466,16 +473,17 @@ mod native {
             };
             match self.selection() {
                 Some(sel) => {
-                    let edge = grown(sel, EDGE);
+                    let edge = grown(sel, self.edge());
                     let saved = SaveDC(dc);
                     ExcludeClipRect(dc, edge.left, edge.top, edge.right, edge.bottom);
                     blit(&self.dim, ps.rcPaint);
                     let _ = RestoreDC(dc, saved);
                     blit(&self.shot, sel);
-                    let white = HBRUSH(GetStockObject(WHITE_BRUSH).0);
-                    for i in 1..=EDGE {
-                        FrameRect(dc, &grown(sel, i), white);
+                    let line = CreateSolidBrush(self.accent);
+                    for i in 1..=self.edge() {
+                        FrameRect(dc, &grown(sel, i), line);
                     }
+                    let _ = DeleteObject(line.into());
                 }
                 None => {
                     blit(&self.dim, ps.rcPaint);
@@ -529,8 +537,18 @@ mod native {
 
     const CLASS: PCWSTR = w!("WidgetoTextPicker");
 
+    /// "#a78bfa" as Windows spells it; white if it is anything else.
+    pub fn colour(hex: &str) -> COLORREF {
+        let rgb = hex
+            .strip_prefix('#')
+            .filter(|h| h.len() == 6)
+            .and_then(|h| u32::from_str_radix(h, 16).ok())
+            .unwrap_or(0x00ff_ffff);
+        COLORREF((rgb & 0xff) << 16 | rgb & 0xff00 | rgb >> 16)
+    }
+
     /// Freeze the screen and let the user drag a box over part of it.
-    pub fn pick(hint: &str, rtl: bool) -> Result<Option<Image>, Why> {
+    pub fn pick(hint: &str, rtl: bool, accent: &str) -> Result<Option<Image>, Why> {
         unsafe {
             let (x, y) = (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN));
             let (w, h) = (GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
@@ -566,6 +584,7 @@ mod native {
                 rtl,
                 home: RECT { left: m.left - x, top: m.top - y, right: m.right - x, bottom: m.bottom - y },
                 dpi: dpi as i32,
+                accent: colour(accent),
             };
 
             let module = GetModuleHandleW(None).map_err(|_| "failed")?.into();
@@ -713,6 +732,13 @@ mod tests {
         let out = flat(3000, 10).prepared(1000);
         assert_eq!(out.w, 1000);
         assert_eq!(out.px.len(), out.w * out.h * 4);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_accent_is_turned_into_a_windows_colour() {
+        assert_eq!(native::colour("#a78bfa").0, 0x00fa_8ba7);
+        assert_eq!(native::colour("tomato").0, 0x00ff_ffff);
     }
 
     /// Needs an English recogniser, so it only runs when asked for.
