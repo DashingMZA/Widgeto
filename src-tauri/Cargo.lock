@@ -5192,7 +5192,7 @@ dependencies = [
 
 [[package]]
 name = "widgeto"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "png 0.17.16",
  "pollster",
