@@ -61,17 +61,41 @@ pub fn today_days() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
-    // local midnight is close enough for a day-granular agenda
-    let offset = local_offset_secs();
-    (secs + offset).div_euclid(86_400)
+    to_local(secs.div_euclid(86_400), (secs.rem_euclid(86_400) / 60) as u32).0
 }
 
-/// Best-effort local UTC offset, derived from the difference between the
-/// system clock and what `SystemTime` reports. Windows gives it to us via
-/// the TZ-aware formatting in `chrono`, which we do not depend on, so this
-/// falls back to 0 and everything stays in UTC.
-fn local_offset_secs() -> i64 {
-    0
+/// A UTC day and minute as they read on this machine's clock, with the offset
+/// that applies on that date. Left as they are if Windows cannot say.
+#[cfg(windows)]
+fn to_local(days: i64, minutes: u32) -> (i64, u32) {
+    use windows::Win32::Foundation::SYSTEMTIME;
+    use windows::Win32::System::Time::SystemTimeToTzSpecificLocalTime;
+
+    let (y, m, d) = civil_from_days(days);
+    let Ok(year) = u16::try_from(y) else {
+        return (days, minutes);
+    };
+    let utc = SYSTEMTIME {
+        wYear: year,
+        wMonth: m as u16,
+        wDay: d as u16,
+        wHour: (minutes / 60) as u16,
+        wMinute: (minutes % 60) as u16,
+        ..Default::default()
+    };
+    let mut here = SYSTEMTIME::default();
+    if unsafe { SystemTimeToTzSpecificLocalTime(None, &utc, &mut here) }.is_err() {
+        return (days, minutes);
+    }
+    (
+        days_from_civil(here.wYear as i64, here.wMonth as i64, here.wDay as i64),
+        here.wHour as u32 * 60 + here.wMinute as u32,
+    )
+}
+
+#[cfg(not(windows))]
+fn to_local(days: i64, minutes: u32) -> (i64, u32) {
+    (days, minutes)
 }
 
 /* --------------------------------------------------------------- unfolding */
@@ -122,19 +146,24 @@ fn unescape(v: &str) -> String {
 }
 
 /// Parses DATE (`20260821`) and DATE-TIME (`20260821T140000Z`).
-/// Returns (days since epoch, minutes past midnight or None for all-day).
+/// Returns (days since epoch, minutes past midnight or None for all-day), on
+/// this machine's clock when the value is in UTC.
 fn parse_when(value: &str, params: &[(String, String)]) -> Option<(i64, Option<u32>)> {
     let v = value.trim();
     let is_date = params
         .iter()
         .any(|(k, val)| k == "VALUE" && val.eq_ignore_ascii_case("DATE"));
 
-    if v.len() < 8 {
+    // sliced by byte below, so anything else would not be on a boundary
+    if v.len() < 8 || !v.is_ascii() {
         return None;
     }
     let y: i64 = v[0..4].parse().ok()?;
     let m: i64 = v[4..6].parse().ok()?;
     let d: i64 = v[6..8].parse().ok()?;
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
     let days = days_from_civil(y, m, d);
 
     if is_date || v.len() < 13 || !v[8..9].eq_ignore_ascii_case("T") {
@@ -142,7 +171,15 @@ fn parse_when(value: &str, params: &[(String, String)]) -> Option<(i64, Option<u
     }
     let hh: u32 = v[9..11].parse().ok()?;
     let mm: u32 = v[11..13].parse().ok()?;
-    Some((days, Some(hh * 60 + mm)))
+    if hh > 23 || mm > 59 {
+        return None;
+    }
+    let minutes = hh * 60 + mm;
+    if v.ends_with(['Z', 'z']) {
+        let (days, minutes) = to_local(days, minutes);
+        return Some((days, Some(minutes)));
+    }
+    Some((days, Some(minutes)))
 }
 
 /* ------------------------------------------------------------------ RRULE */
@@ -164,10 +201,12 @@ fn parse_rrule(v: &str) -> Option<Rrule> {
         byday: Vec::new(),
     };
     for part in v.split(';') {
-        let (k, val) = part.split_once('=')?;
+        let Some((k, val)) = part.split_once('=') else {
+            continue;
+        };
         match k.to_ascii_uppercase().as_str() {
             "FREQ" => r.freq = val.to_ascii_uppercase(),
-            "INTERVAL" => r.interval = val.parse().unwrap_or(1).max(1),
+            "INTERVAL" => r.interval = val.parse().unwrap_or(1).clamp(1, 10_000),
             "COUNT" => r.count = val.parse().ok(),
             "UNTIL" => r.until = parse_when(val, &[]).map(|(d, _)| d),
             "BYDAY" => {
@@ -263,13 +302,18 @@ fn expand(start: i64, rule: &Rrule, from: i64, to: i64) -> Vec<i64> {
                     (sy + i * rule.interval, sm)
                 };
                 let day = days_from_civil(y, m, sd);
-                if day > to || i > 400 {
+                if day > to || i > 2400 {
                     break;
                 }
                 if let Some(u) = rule.until {
                     if day > u {
                         break;
                     }
+                }
+                i += 1;
+                // a month without that day (the 31st, 29 February) is skipped
+                if civil_from_days(day).1 != m {
+                    continue;
                 }
                 if day >= from {
                     out.push(day);
@@ -278,7 +322,6 @@ fn expand(start: i64, rule: &Rrule, from: i64, to: i64) -> Vec<i64> {
                 if rule.count.is_some_and(|c| emitted >= c) {
                     break;
                 }
-                i += 1;
             }
         }
         _ => {
@@ -301,6 +344,8 @@ pub fn parse_ics(text: &str, calendar: &str, from: i64, to: i64) -> Vec<Event> {
     let mut summary = String::new();
     let mut location: Option<String> = None;
     let mut start: Option<(i64, Option<u32>)> = None;
+    // how many days going from UTC to this clock moved the start
+    let mut shift = 0;
     let mut end: Option<(i64, Option<u32>)> = None;
     let mut rrule: Option<Rrule> = None;
 
@@ -311,6 +356,7 @@ pub fn parse_ics(text: &str, calendar: &str, from: i64, to: i64) -> Vec<Event> {
             summary.clear();
             location = None;
             start = None;
+            shift = 0;
             end = None;
             rrule = None;
             continue;
@@ -321,6 +367,12 @@ pub fn parse_ics(text: &str, calendar: &str, from: i64, to: i64) -> Vec<Event> {
                 let all_day = smin.is_none();
                 let emin = end.and_then(|(_, m)| m);
 
+                // the rule's weekdays are as written, so they move with the start
+                if let Some(r) = &mut rrule {
+                    for wd in &mut r.byday {
+                        *wd = (*wd + shift).rem_euclid(7);
+                    }
+                }
                 let days = match &rrule {
                     Some(r) => expand(sday, r, from, to),
                     None => {
@@ -363,7 +415,14 @@ pub fn parse_ics(text: &str, calendar: &str, from: i64, to: i64) -> Vec<Event> {
                 let l = unescape(&value);
                 location = if l.is_empty() { None } else { Some(l) };
             }
-            "DTSTART" => start = parse_when(&value, &params),
+            "DTSTART" => {
+                start = parse_when(&value, &params);
+                let written = parse_when(value.trim().trim_end_matches(['Z', 'z']), &params);
+                shift = match (start, written) {
+                    (Some((here, _)), Some((there, _))) => here - there,
+                    _ => 0,
+                };
+            }
             "DTEND" => end = parse_when(&value, &params),
             "RRULE" => rrule = parse_rrule(&value),
             _ => {}
@@ -408,8 +467,8 @@ mod tests {
         "BEGIN:VCALENDAR\r\n",
         "BEGIN:VEVENT\r\n",
         "SUMMARY:Design review\r\n",
-        "DTSTART:20260821T093000Z\r\n",
-        "DTEND:20260821T103000Z\r\n",
+        "DTSTART:20260821T093000\r\n",
+        "DTEND:20260821T103000\r\n",
         "LOCATION:Studio\r\n",
         "END:VEVENT\r\n",
         "BEGIN:VEVENT\r\n",
@@ -418,7 +477,7 @@ mod tests {
         "END:VEVENT\r\n",
         "BEGIN:VEVENT\r\n",
         "SUMMARY:Standup\r\n",
-        "DTSTART:20260821T090000Z\r\n",
+        "DTSTART:20260821T090000\r\n",
         "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=6\r\n",
         "END:VEVENT\r\n",
         "END:VCALENDAR\r\n",
@@ -496,12 +555,12 @@ mod tests {
         let b = dir.join("Work.ics");
         std::fs::write(
             &a,
-            format!("BEGIN:VEVENT\r\nSUMMARY:Late thing\r\nDTSTART:{compact}T180000Z\r\nEND:VEVENT\r\n"),
+            format!("BEGIN:VEVENT\r\nSUMMARY:Late thing\r\nDTSTART:{compact}T180000\r\nEND:VEVENT\r\n"),
         )
         .unwrap();
         std::fs::write(
             &b,
-            format!("BEGIN:VEVENT\r\nSUMMARY:Early thing\r\nDTSTART:{compact}T080000Z\r\nEND:VEVENT\r\n"),
+            format!("BEGIN:VEVENT\r\nSUMMARY:Early thing\r\nDTSTART:{compact}T080000\r\nEND:VEVENT\r\n"),
         )
         .unwrap();
 
@@ -532,5 +591,36 @@ mod tests {
     fn events_outside_the_window_are_dropped() {
         let evs = parse_ics(SAMPLE, "test", day(2027, 1, 1), day(2027, 2, 1));
         assert!(evs.is_empty());
+    }
+
+    #[test]
+    fn utc_times_are_read_on_this_clock() {
+        let (d, m) = to_local(day(2026, 8, 21), 12 * 60);
+        assert_eq!(parse_when("20260821T120000Z", &[]), Some((d, Some(m))));
+        assert_eq!(parse_when("20260821T120000", &[]), Some((day(2026, 8, 21), Some(720))));
+    }
+
+    #[test]
+    fn malformed_dates_are_refused() {
+        for v in ["۲۰۲۶۰۸۲۱", "2026۰۸21T09", "20261321", "20260800", "20260821T990000", "2026"] {
+            assert_eq!(parse_when(v, &[]), None, "{v}");
+        }
+    }
+
+    #[test]
+    fn a_month_without_the_day_is_skipped() {
+        let monthly = parse_rrule("FREQ=MONTHLY;COUNT=3;").expect("a trailing semicolon is fine");
+        let days: Vec<String> = expand(day(2026, 1, 31), &monthly, day(2026, 1, 1), day(2027, 1, 1))
+            .into_iter()
+            .map(iso)
+            .collect();
+        assert_eq!(days, ["2026-01-31", "2026-03-31", "2026-05-31"]);
+
+        let yearly = parse_rrule("FREQ=YEARLY").expect("rule");
+        let days: Vec<String> = expand(day(2024, 2, 29), &yearly, day(2024, 1, 1), day(2029, 1, 1))
+            .into_iter()
+            .map(iso)
+            .collect();
+        assert_eq!(days, ["2024-02-29", "2028-02-29"]);
     }
 }
