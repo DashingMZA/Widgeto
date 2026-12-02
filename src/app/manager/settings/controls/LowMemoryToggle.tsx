@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Toggle } from "@/app/manager/ui";
 import { useApp } from "@/app/manager/store";
-import { setLowMemory } from "@/app/manager/desktop/startup";
 import { useT } from "@/app/manager/i18n";
 
 /**
@@ -28,7 +27,6 @@ export function LowMemoryToggle() {
         label={t("Low-memory mode")}
         onChange={(v) => {
           update({ lowMemory: v });
-          void setLowMemory(v);
           setPending(true);
         }}
       />

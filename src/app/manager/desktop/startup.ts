@@ -37,22 +37,20 @@ export async function setAutostart(on: boolean): Promise<boolean> {
  * happens before any window exists — so both are mirrored into a small file
  * next to the app config rather than read back out of localStorage.
  */
-async function write(startInTray: boolean, lowMemory: boolean) {
-  if (!isTauri()) return;
-  try {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke("set_startup_prefs", { startInTray, lowMemory });
-  } catch {
-    /* non-fatal: the app simply opens its window at login */
-  }
-}
-
-export async function setStartInTray(startInTray: boolean) {
-  await write(startInTray, useApp.getState().settings.lowMemory);
-}
-
-export async function setLowMemory(lowMemory: boolean) {
-  await write(useApp.getState().settings.startInTray, lowMemory);
+export function useStartupPrefsSync() {
+  const startInTray = useApp((s) => s.settings.startInTray);
+  const lowMemory = useApp((s) => s.settings.lowMemory);
+  useEffect(() => {
+    if (!isTauri()) return;
+    void (async () => {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("set_startup_prefs", { startInTray, lowMemory });
+      } catch {
+        /* non-fatal: the app simply opens its window at login */
+      }
+    })();
+  }, [startInTray, lowMemory]);
 }
 
 /**

@@ -2,7 +2,7 @@ import { Minus, Pin, Square, X } from "lucide-react";
 import { useApp } from "@/app/manager/store";
 import { Tip, cn } from "@/app/manager/ui";
 import { isTauri } from "@/shared/lib/env";
-import { setAlwaysOnTop, winClose, winMinimize, winToggleMax } from "@/app/manager/lib/window";
+import { winClose, winMinimize, winToggleMax } from "@/app/manager/lib/window";
 import { useT } from "@/app/manager/i18n";
 
 export default function ManagerChrome({
@@ -36,10 +36,7 @@ export default function ManagerChrome({
                 "grid size-7 place-items-center rounded-md transition-colors hover:bg-white/8 hover:text-ink-100",
                 pinned ? "text-accent-text" : "text-ink-500",
               )}
-              onClick={() => {
-                update({ managerAlwaysOnTop: !pinned });
-                setAlwaysOnTop(!pinned);
-              }}
+              onClick={() => update({ managerAlwaysOnTop: !pinned })}
             >
               <Pin size={13} className={cn(pinned ? "fill-current" : "rotate-45")} />
             </button>

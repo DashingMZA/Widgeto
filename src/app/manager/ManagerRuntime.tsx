@@ -8,7 +8,7 @@ import { useRadioHost } from "./radio/host";
 import { bindHotkey } from "./desktop/hotkeys";
 import { bindCaptureHotkey } from "./desktop/captureWindow";
 import { setAlwaysOnTop } from "./lib/window";
-import { useStartupAppsSync } from "./desktop/startup";
+import { useStartupAppsSync, useStartupPrefsSync } from "./desktop/startup";
 import { isTauri } from "@/shared/lib/env";
 import { resolveLang, setLang } from "@/shared/i18n/locale";
 import { setTrayLanguage } from "@/shared/ipc/commands";
@@ -28,6 +28,7 @@ export default function ManagerRuntime() {
   useIslandSync();
   useRadioHost();
   useStartupAppsSync();
+  useStartupPrefsSync();
 
   // the UI language: this window, the tray menu, and (through their configs) the
   // widget windows and the island
@@ -48,9 +49,8 @@ export default function ManagerRuntime() {
     r.setProperty("--accent-soft", `color-mix(in srgb, ${tones.fill} 18%, transparent)`);
   }, [accent]);
 
-  useEffect(() => {
-    if (useApp.getState().settings.managerAlwaysOnTop) setAlwaysOnTop(true);
-  }, []);
+  const onTop = useApp((s) => s.settings.managerAlwaysOnTop);
+  useEffect(() => void setAlwaysOnTop(onTop), [onTop]);
 
   // give startup work (tray, desktop sync, hotkeys) a head start before the
   // update check adds its own network round trip — then look again every few

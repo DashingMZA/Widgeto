@@ -1,8 +1,6 @@
 import { Choices, ConfirmButton, Page, SettingGroup, SettingRow, Toggle } from "@/app/manager/ui";
 import { PageIcon } from "@/app/manager/settings/PageIcon";
 import { useApp, DEFAULT_SETTINGS } from "@/app/manager/store";
-import { setAlwaysOnTop } from "@/app/manager/lib/window";
-import { setStartInTray } from "@/app/manager/desktop/startup";
 import { LayerPreview } from "@/app/manager/preview/LayerPreview";
 import type { Settings } from "@/shared/types/settings";
 import { AutostartToggle } from "../controls/AutostartToggle";
@@ -11,8 +9,17 @@ import { StartupApps } from "../controls/StartupApps";
 import { UpdateStatus } from "../controls/UpdateStatus";
 import { useT } from "@/app/manager/i18n";
 
-/** What "Restore defaults" puts back — the sliders, not the startup list someone built. */
-const { startupApps: _apps, startupAppsGap: _gap, onboarded: _seen, ...PREFERENCE_DEFAULTS } = DEFAULT_SETTINGS;
+/**
+ * What "Restore defaults" puts back — the sliders, not the startup list someone
+ * built, nor what is registered with Windows.
+ */
+const {
+  startupApps: _apps,
+  startupAppsGap: _gap,
+  launchAtLogin: _login,
+  onboarded: _seen,
+  ...PREFERENCE_DEFAULTS
+} = DEFAULT_SETTINGS;
 
 export function SystemTab() {
   const t = useT();
@@ -39,10 +46,7 @@ export function SystemTab() {
           <Toggle
             checked={s.managerAlwaysOnTop}
             label={t("Keep this manager above other windows")}
-            onChange={(v) => {
-              update({ managerAlwaysOnTop: v });
-              setAlwaysOnTop(v);
-            }}
+            onChange={(v) => update({ managerAlwaysOnTop: v })}
           />
         </SettingRow>
       </SettingGroup>
@@ -61,10 +65,7 @@ export function SystemTab() {
           <Toggle
             checked={s.startInTray}
             label={t("Start in the tray")}
-            onChange={(v) => {
-              update({ startInTray: v });
-              void setStartInTray(v);
-            }}
+            onChange={(v) => update({ startInTray: v })}
           />
         </SettingRow>
         <StartupApps />
