@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, KeyRound, LoaderCircle, RefreshCw } from "lucide-react";
 import { Page, Segmented, SettingGroup, SettingRow, Toggle } from "@/app/manager/ui";
 import { PageIcon } from "@/app/manager/settings/PageIcon";
+import { ProviderIcon } from "@/app/manager/settings/ProviderIcon";
 import { useApp } from "@/app/manager/store";
 import {
   AI_PROVIDERS,
@@ -58,9 +59,9 @@ export function AiTab() {
             value={provider}
             onChange={(v) => update({ aiProvider: v })}
             options={[
-              { value: "claude", label: "Claude" },
-              { value: "openai", label: t("OpenAI-compatible") },
-              { value: "local", label: t("Local") },
+              { value: "claude", label: <ProviderLabel provider="claude" text="Claude" /> },
+              { value: "openai", label: <ProviderLabel provider="openai" text={t("OpenAI-compatible")} /> },
+              { value: "local", label: <ProviderLabel provider="local" text={t("Local")} /> },
             ]}
           />
         </SettingRow>
@@ -71,6 +72,15 @@ export function AiTab() {
         <TestRow />
       </SettingGroup>
     </Page>
+  );
+}
+
+function ProviderLabel({ provider, text }: { provider: AiProvider; text: string }) {
+  return (
+    <>
+      <ProviderIcon provider={provider} />
+      {text}
+    </>
   );
 }
 
