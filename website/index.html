@@ -1,11 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Widgeto — Your desktop, more alive</title>
     <meta name="description" content="Real desktop widgets for Windows, with a Dynamic Island, screenshots, screen and voice recording, a colour picker, a volume mixer and system info. Free and open source." />
     <meta name="theme-color" content="#08090a" />
+    <script>
+      // the saved theme and language, set before the page draws so it never flashes the wrong one
+      (function () {
+        var d = document.documentElement, t, l;
+        try { t = localStorage.getItem("widgeto-site-theme"); l = localStorage.getItem("widgeto-site-lang"); } catch (e) {}
+        var q = new URLSearchParams(location.search).get("lang");
+        if (q === "fa" || q === "en") l = q;
+        if (!l) l = (navigator.language || "").toLowerCase().indexOf("fa") === 0 ? "fa" : "en";
+        d.dataset.theme = t === "light" ? "light" : "dark";
+        d.lang = l;
+        d.dir = l === "fa" ? "rtl" : "ltr";
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/icon.png" />
     <meta property="og:type" content="website" />

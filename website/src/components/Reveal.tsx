@@ -1,20 +1,24 @@
 import type { ReactNode } from "react";
 import { motion } from "motion/react";
+import clsx from "clsx";
 
 /** Fades and lifts its children in the first time they scroll into view. */
 export function Reveal({
   children,
   delay = 0,
-  y = 24,
+  y = 20,
   className,
+  dir,
 }: {
   children: ReactNode;
   delay?: number;
   y?: number;
   className?: string;
+  dir?: "ltr" | "rtl";
 }) {
   return (
     <motion.div
+      dir={dir}
       className={className}
       initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
@@ -26,23 +30,36 @@ export function Reveal({
   );
 }
 
-/** The heading block every section opens with. */
+/**
+ * The heading every section opens with: a numbered label, a big title, and a
+ * line of text beside it on wide screens.
+ */
 export function SectionHead({
-  eyebrow,
+  n,
+  label,
   title,
   children,
-  center,
+  dark,
 }: {
-  eyebrow: ReactNode;
+  n: string;
+  label: string;
   title: ReactNode;
   children?: ReactNode;
-  center?: boolean;
+  dark?: boolean;
 }) {
   return (
-    <Reveal className={center ? "mx-auto max-w-3xl text-center" : "max-w-2xl"}>
-      <span className="eyebrow">{eyebrow}</span>
-      <h2 className="h-display mt-5 text-[36px] min-[400px]:text-[40px] sm:text-[56px]">{title}</h2>
-      {children && <p className="mt-5 text-[17px] leading-relaxed text-ink-300 sm:text-[18px]">{children}</p>}
+    <Reveal className="grid gap-5 lg:grid-cols-[1.4fr_1fr] lg:items-end lg:gap-16">
+      <div>
+        <p className={clsx("flex items-center gap-3 text-[12.5px] font-semibold tracking-[0.14em] uppercase", dark ? "text-white/45" : "text-faint")}>
+          <span className="font-mono tracking-normal">{n}</span>
+          <span className={clsx("h-px w-8", dark ? "bg-white/20" : "bg-line")} />
+          {label}
+        </p>
+        <h2 className="h-display mt-4 text-[40px] min-[400px]:text-[46px] sm:text-[64px]">{title}</h2>
+      </div>
+      {children && (
+        <p className={clsx("max-w-sm text-[16px] leading-relaxed lg:pb-2", dark ? "text-white/55" : "text-mute")}>{children}</p>
+      )}
     </Reveal>
   );
 }

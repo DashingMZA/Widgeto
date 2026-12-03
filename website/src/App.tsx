@@ -3,14 +3,10 @@ import Lenis from "lenis";
 import { Nav } from "./components/Nav";
 import { Footer } from "./components/Footer";
 import { Hero } from "./sections/Hero";
-import { Strip } from "./sections/Strip";
 import { WidgetsSection } from "./sections/WidgetsSection";
 import { IslandSection } from "./sections/IslandSection";
-import { ArrangeSection } from "./sections/ArrangeSection";
-import { FeaturesSection } from "./sections/FeaturesSection";
 import { ToolsSection } from "./sections/ToolsSection";
-import { AskSection } from "./sections/AskSection";
-import { InsideSection } from "./sections/InsideSection";
+import { FeaturesSection } from "./sections/FeaturesSection";
 import { DownloadSection } from "./sections/DownloadSection";
 import { setLenis } from "./lib/scroll";
 import { Live } from "./lib/live";
@@ -42,23 +38,16 @@ export default function App() {
           <Hero />
         </Live>
         <Live>
-          <Strip />
-        </Live>
-        <Live>
           <WidgetsSection />
         </Live>
-        <Live>
-          <IslandSection />
-        </Live>
-        <ToolsSection />
-        <AskSection />
-        <Live>
-          <ArrangeSection />
-        </Live>
-        <Live>
-          <FeaturesSection />
-        </Live>
-        <InsideSection />
+        {/* the dark stretch: the app's own surfaces, set into the page like a screen */}
+        <div className="dark-band mx-3 overflow-hidden rounded-[36px] sm:mx-4 sm:rounded-[44px]">
+          <Live>
+            <IslandSection />
+          </Live>
+          <ToolsSection />
+        </div>
+        <FeaturesSection />
         <Live>
           <DownloadSection />
         </Live>
