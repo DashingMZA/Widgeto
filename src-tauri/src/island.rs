@@ -23,6 +23,8 @@ const TICK: Duration = Duration::from_millis(40);
 const FULLSCREEN_EVERY: u32 = 25;
 /// Volume: ~6 Hz, quick enough for the pop-out to follow the keys.
 const VOLUME_EVERY: u32 = 4;
+/// The microphones' mute: every 200 ms.
+const MIC_EVERY: u32 = 5;
 /// Re-resolve the default audio device about every two seconds.
 const DEVICE_EVERY: u32 = 50;
 /// Mic and camera use: every two seconds.
@@ -86,6 +88,8 @@ fn watch(app: AppHandle) {
     let mut fullscreen: Option<bool> = None;
     let mut volume: Option<crate::audio::Volume> = None;
     let mut probe = VolumeProbe::default();
+    let mut mic: Option<crate::audio::Mic> = None;
+    let mut mics = MicProbe::default();
     let mut privacy: Option<Privacy> = None;
     let mut caps: Option<bool> = None;
     let mut clip = ClipWatch::default();
@@ -100,6 +104,7 @@ fn watch(app: AppHandle) {
             inside = false;
             fullscreen = None;
             volume = None;
+            mic = None;
             privacy = None;
             caps = None;
             clip = ClipWatch::default();
@@ -110,13 +115,14 @@ fn watch(app: AppHandle) {
             ignoring = None;
             fullscreen = None;
             volume = None;
+            mic = None;
             privacy = None;
             caps = None;
             let _ = win.emit_to(LABEL, "island:hover", inside);
         }
 
         // while text is being picked off the screen, nothing here is hovered
-        let picking = crate::ocr::picking();
+        let picking = crate::screen::picking();
         let rect = shape().lock().ok().and_then(|s| *s).filter(|_| !picking);
         let now_inside = match (rect, win.outer_position(), win.scale_factor(), app.cursor_position()) {
             (Some(r), Ok(origin), Ok(scale), Ok(cursor)) => {
@@ -158,6 +164,14 @@ fn watch(app: AppHandle) {
                     volume = Some(v);
                     let _ = win.emit_to(LABEL, "island:volume", v);
                 }
+            }
+        }
+
+        if mic.is_none() || tick % MIC_EVERY == 0 {
+            let now = mics.read(tick % DEVICE_EVERY == 0);
+            if mic != Some(now) {
+                mic = Some(now);
+                let _ = win.emit_to(LABEL, "island:mic", now);
             }
         }
 
@@ -217,8 +231,15 @@ struct Privacy {
 /// stop time is using it now. Same source as the taskbar's privacy icon.
 #[cfg(windows)]
 fn privacy_now() -> Privacy {
+    let mut mic = in_use("microphone");
+    // our own recording is no news
+    if crate::rec::using_mic() {
+        let own = std::env::current_exe().ok();
+        let own = own.as_deref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().into_owned());
+        mic.retain(|a| Some(a.as_str()) != own.as_deref());
+    }
     Privacy {
-        mic: in_use("microphone"),
+        mic,
         camera: in_use("webcam"),
     }
 }
@@ -371,7 +392,7 @@ impl ClipWatch {
                 self.seen = Some(seq);
                 self.pending = None;
                 // text read off the screen announces itself
-                if crate::ocr::is_own_copy(seq) {
+                if crate::clip::is_own_copy(seq) {
                     return None;
                 }
                 describe_clip()
@@ -556,6 +577,37 @@ impl VolumeProbe {
         {
             let _ = refresh;
             None
+        }
+    }
+}
+
+/// The microphones' volume handles, listed again now and then so one that is
+/// plugged in or out is noticed.
+#[derive(Default)]
+struct MicProbe {
+    #[cfg(windows)]
+    mics: Option<crate::audio::native::Mics>,
+}
+
+impl MicProbe {
+    fn read(&mut self, refresh: bool) -> crate::audio::Mic {
+        #[cfg(windows)]
+        {
+            use crate::audio::native;
+            if refresh || self.mics.is_none() {
+                if let Ok(now) = native::mics() {
+                    if let Some(known) = &self.mics {
+                        native::mute_newcomers(known, &now);
+                    }
+                    self.mics = Some(now);
+                }
+            }
+            self.mics.as_deref().map(native::mic_state).unwrap_or_default()
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = refresh;
+            Default::default()
         }
     }
 }
