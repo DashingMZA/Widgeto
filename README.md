@@ -24,6 +24,11 @@ sizes, docks, shows and hides them.
 - **Auto-dock, alignment guides and four auto-arrange modes** (grid, columns, cascade, ring)
 - **A Dynamic Island** at the top of the screen — music, focus timer, system stats and today, with
   live pop-outs for track changes, the charger, finished timers and captured notes
+- **Captures from the island** — screenshots with an annotator, screen and voice recording, a colour
+  picker with palettes and mixes, and one switch that mutes every microphone
+- **A volume mixer** — every app, output and input, with per-app output devices and live meters
+- **Full system information** — what is inside the PC and what it is doing right now
+- **Ask AI** — through an API key, a local model, or the Claude Code and Codex command-line apps
 - **Multi-monitor aware** — every display's work area is tracked independently
 - **Lives in the tray** — closing the manager parks it there; the widgets stay on the desktop
 - **A global capture hotkey**, per-widget settings, profiles, and a keyboard-first manager
@@ -97,11 +102,12 @@ src/
 │   ├── manager/   ← index.html    the manager window: store, pages, previews
 │   ├── widget/    ← widget.html   one widget, alone in its own desktop window
 │   ├── capture/   ← capture.html  the quick-capture bar
+│   ├── editor/    ← editor.html   the screenshot annotator
 │   └── island/    ← island.html   the Dynamic Island
 └── shared/                        types, IPC, layout maths, tokens
 ```
 
-Four HTML entries, one per window kind, and a hard rule between them: `app/*` may import
+Five HTML entries, one per window kind, and a hard rule between them: `app/*` may import
 `shared/**` and nothing else of `app/*`. That boundary is not a convention — `npm run build` runs
 `scripts/check-boundaries.mjs` first, which walks the static import graph from each entry (and from
 each widget body, since those are lazily loaded and so invisible to an entry walk) and fails if
@@ -125,7 +131,7 @@ A black pill at the top centre of your main display that grows into whatever is 
 | Idle | The time, plus one quiet fact: charging, low battery, or the outside temperature |
 | Music | The album cover and a live equaliser tinted with the cover's own colour; while a line is being sung, the pill widens to show it, in time with the song |
 | Focus timer | A progress ring and the time left; beside music it splits off into its own bubble |
-| Hover | Opens into a panel with four tabs: **Now playing** (cover, title, source app, lyrics that follow the song and seek when clicked, drag-to-seek, shuffle, previous / play / next, repeat off / all / one, and a system volume slider with mute), **Focus** (focus / break / long break, start, pause, reset, sessions today), **System** (CPU, memory, battery, network) and **Today** (time, date, weather) |
+| Hover | Opens into a panel of tabs: **Now playing** (cover, title, source app, lyrics that follow the song and seek when clicked, drag-to-seek, shuffle, previous / play / next, repeat off / all / one, and a system volume slider with mute), **Focus** (focus / break / long break, start, pause, reset, sessions today), **System** (CPU, memory, battery, network) and **Today** (time, date, weather), plus **Capture** and **Mixer** (below) |
 | Volume | Change the volume from the keyboard, the mixer or by **scrolling over the island**, and it shows a live volume bar |
 | Privacy | A green dot while an app uses the camera, an orange one for the microphone, with the app's name in the open panel and a pop-out when one starts |
 | Live activity | Pops out for a few seconds on a new track, charger in or out, low battery, a finished focus session (with a soft chime), a note saved from quick capture, an app turning on the mic or camera, or Caps Lock |
@@ -137,6 +143,34 @@ size of the largest shape and transparent around it; a small native watcher make
 the island itself click-through, and tucks the island away while a full-screen game, video or
 presentation is in front. Turn it off, or turn off the pop-outs, in
 **Dynamic Island** in the manager, where a live preview shows every change as you make it.
+
+## Capture, mixer and system info
+
+| What | How |
+|---|---|
+| Screenshot | `Ctrl+Alt+S` freezes the screen: drag over an area, click a window, or press Enter for the whole monitor. It is copied and saved as a PNG, and the pop-out offers **Edit** (crop, pen, arrow, box, text, highlight, hide), **Open folder** and **Copy text** |
+| Screen recording | `Ctrl+Alt+R` starts and stops. Whole screen, window or area, 30 or 60 fps, with the pointer, the PC's sound and the microphone each on or off. Encoded by the graphics card when it can |
+| Voice recording | `Ctrl+Alt+V` starts and stops. M4A or WAV, from any microphone, with the PC's sound if you want it |
+| Colour picker | `Ctrl+Alt+C` opens a magnifier over the frozen screen; arrow keys move one pixel. The island then suggests palettes, a shade scale, contrast, and colours to mix it with |
+| Microphone | `Ctrl+Alt+M` mutes every microphone for every app, and turns back on only the ones it muted |
+| Mixer | Volume and mute for every app, output and input, the default devices, which output each app plays through, and live meters |
+| System info | A page of the manager: processor, memory, graphics, displays, storage, network, Windows and processes, with a search and a report to copy that leaves out the computer's name, IP and MAC addresses |
+
+A recording is finished and kept when its window closes, the disk fills up, the microphone is
+unplugged, or Widgeto quits. Folders, quality and shortcuts are on the manager's **Capture** page.
+The recordings and the mixer use what Windows already has; nothing runs in the background until you
+use it. Setting the default device and per-app outputs use interfaces Windows does not document,
+so those controls hide themselves if Windows ever drops them. Temperatures are shown only where
+Windows reports them.
+
+## Ask AI
+
+The settings are on the manager's **AI** page: the Claude API, anything that speaks the
+OpenAI API, or a local model. Claude and OpenAI can also be reached **through the command-line app**
+(Claude Code or Codex) you have installed and signed in to. Widgeto starts your own unmodified
+program for each question, never reads or stores its sign-in, and ends it with the answer; that
+account's terms apply. Claude Code runs with its tools off. Codex runs in its read-only sandbox, and
+has no switch to turn its tools off, so it could still read files while answering.
 
 ## Low-memory mode
 
@@ -181,7 +215,7 @@ to the OS.
 
 Widgeto lives in the system tray. Closing the manager window parks it there — the widgets stay on
 the desktop. Left-click the tray icon to bring the manager back; right-click for **Open Widgeto**,
-**Show all widgets**, **Hide all widgets** and **Quit**. Quit from the tray is the only thing that
+**Show all widgets**, **Hide all widgets**, **Stop recording** while one runs, and **Quit**. Quit from the tray is the only thing that
 actually exits.
 
 ## The manager
@@ -326,9 +360,10 @@ widget's own page, and the manager draws every display.
 
 ## Settings
 
-Dynamic Island (shape, size, position, content, behaviour) · Appearance (accent, radius, opacity,
+Dynamic Island (shape, size, position, content, behaviour) · Capture (folders, quality, microphone,
+shortcuts) · Appearance (accent, radius, opacity,
 blur, language, formats, performance) · Layout (arrange mode, spacing, docking, snapping) · AI ·
-Shortcuts (hotkeys) · General (desktop layer, startup, updates, reset) · About.
+Shortcuts (hotkeys) · System info · General (desktop layer, startup, updates, reset) · About.
 
 ## Source layout
 
