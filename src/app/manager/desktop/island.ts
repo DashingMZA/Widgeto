@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Settings } from "@/shared/types/settings";
+import type { CaptureOptions, Settings } from "@/shared/types/settings";
 import { useApp } from "@/app/manager/store";
 import { configOf } from "@/shared/widgets/config";
-import { ISLAND_EVT, ISLAND_LABEL, ISLAND_WINDOW, type IslandConfig } from "@/shared/island/protocol";
+import { ISLAND_EVT, ISLAND_LABEL, ISLAND_WINDOW, type CaptureAct, type IslandConfig } from "@/shared/island/protocol";
+import { aiTarget } from "@/shared/ai/client";
+import { muteMic } from "@/shared/ipc/capture";
 import { isTauri } from "@/shared/lib/env";
 import { resolveLang } from "@/shared/i18n/locale";
 import { bindHotkey } from "./hotkeys";
@@ -96,6 +98,8 @@ function islandConfig(
     scale: st.islandScale,
     roundness: st.islandRoundness,
     opacity: st.islandOpacity,
+    // Low-memory mode turns GPU compositing off, which makes glass costly
+    blur: st.islandBlur && !st.lowMemory,
     earSize: st.islandEarSize,
     openOn: st.islandOpenOn,
     openDelay: st.islandOpenDelay,
@@ -104,14 +108,37 @@ function islandConfig(
     defaultTab: st.islandDefaultTab,
     hiddenTabs: st.islandHiddenTabs,
     idle: st.islandIdle,
+    glow: st.islandGlow,
+    effect: st.islandEffect,
+    lookWhen: st.islandLookWhen,
     weatherPlace: weather.place?.trim() || null,
     weatherAt: weather.lat != null && weather.lon != null ? { lat: weather.lat, lon: weather.lon } : null,
     focus: { focusMin: pomo.focusMin, shortMin: pomo.shortMin, longMin: pomo.longMin },
+    capture: {
+      shotFolder: st.shotFolder,
+      videoFolder: st.videoFolder,
+      voiceFolder: st.voiceFolder,
+      captureHideIsland: st.captureHideIsland,
+      recFps: st.recFps,
+      recQuality: st.recQuality,
+      recCursor: st.recCursor,
+      recCountdown: st.recCountdown,
+      recMic: st.recMic,
+      recSystem: st.recSystem,
+      voiceSystem: st.voiceSystem,
+      voiceFormat: st.voiceFormat,
+      recMicId: st.recMicId,
+    },
+    captureKeys: {
+      shot: st.shotHotkey,
+      record: st.recHotkey,
+      voice: st.voiceHotkey,
+      colour: st.colourHotkey,
+      mic: st.micHotkey,
+    },
     ai: st.aiEnabled
       ? {
-          provider: st.aiProvider,
-          model: st.aiModels[st.aiProvider] ?? "",
-          baseUrl: st.aiProvider === "claude" ? null : st.aiBaseUrls[st.aiProvider] || null,
+          ...aiTarget(st),
           hotkey: st.aiHotkey,
         }
       : null,
@@ -142,6 +169,14 @@ async function copyScreenText() {
   await emitTo(ISLAND_LABEL, ISLAND_EVT.ocr, null).catch(() => {});
 }
 
+/** A capture hotkey: the island takes it from there. */
+async function captureAct(act: CaptureAct) {
+  const { emitTo } = await import("@tauri-apps/api/event");
+  const st = useApp.getState().settings;
+  if (!st.island || !st.onboarded) return;
+  await emitTo(ISLAND_LABEL, ISLAND_EVT.act, act).catch(() => {});
+}
+
 /**
  * Tell the island a new version is ready. The update dialog lives in the
  * manager, which is usually parked in the tray, so without this nobody would
@@ -161,6 +196,14 @@ export const bindTuckHotkey = (accelerator: string) =>
 /** (Re)bind the copy-text hotkey. */
 export const bindOcrHotkey = (accelerator: string) =>
   bindHotkey("ocr", accelerator, () => void copyScreenText());
+
+/** (Re)bind one of the capture hotkeys. */
+export const bindActHotkey = (act: CaptureAct, accelerator: string) =>
+  bindHotkey(act, accelerator, () => void captureAct(act));
+
+/** (Re)bind the microphone hotkey, which needs no island to work. */
+export const bindMicHotkey = (accelerator: string) =>
+  bindHotkey("mic", accelerator, () => void muteMic().catch(() => {}));
 
 async function closeIsland() {
   const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
@@ -228,8 +271,16 @@ export function useIslandSync() {
       const off = await listen(ISLAND_EVT.hello, () => {
         void emitTo(ISLAND_LABEL, ISLAND_EVT.config, latest.current).catch(() => {});
       });
-      if (alive) un = off;
-      else off();
+      // an option switched in the island's Capture tab is the same setting
+      const offOptions = await listen<Partial<CaptureOptions>>(ISLAND_EVT.options, (e) =>
+        useApp.getState().update(e.payload),
+      );
+      const all = () => {
+        off();
+        offOptions();
+      };
+      if (alive) un = all;
+      else all();
     });
     return () => {
       alive = false;

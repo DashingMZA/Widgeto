@@ -1,0 +1,308 @@
+/*
+ * The resting island's looks — the glow along its edge and the scenes along
+ * its bottom. Shared by the island window and the manager's previews of it.
+ */
+
+/* ----------------------------------------------------------- idle glow -- */
+
+/*
+ * A light along the island's underside, in the accent colour. Its box
+ * matches the shape exactly (set inline, on the same spring), so the ring
+ * follows the bottom curve whatever the size, roundness or style. `i` is that
+ * ring, faded out up the sides and at its ends; `b` is a soft bloom just below
+ * the edge, painted with the same moving fill so the two stay in step.
+ */
+.island-glow {
+  --paint: var(--accent);
+  --paint-size: 100% 100%;
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+.island-glow[data-on] { opacity: 1; }
+
+.island-glow > i,
+.island-glow > b {
+  position: absolute;
+  inset-inline: 0;
+  background: var(--paint);
+  background-size: var(--paint-size);
+}
+.island-glow > i {
+  inset-block: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  /*
+   * Read bottom-up: the box, minus its content box, is a hairline ring; that
+   * is cut to the ends of the edge, then to its underside.
+   */
+  mask:
+    linear-gradient(to bottom, transparent 35%, #000 95%),
+    linear-gradient(90deg, transparent 3%, #000 28%, #000 72%, transparent 97%),
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: intersect, intersect, exclude;
+}
+/* straddles the edge, so a little light bleeds up into the black as well */
+.island-glow > b {
+  top: calc(100% - 7px);
+  height: 14px;
+  opacity: 0.5;
+  filter: blur(3px);
+  mask: radial-gradient(closest-side, #000 20%, transparent);
+}
+
+/* line: a still, even light */
+.island-glow[data-glow="line"] > b { opacity: 0.35; }
+
+/* breathe: the light swells and settles, slowly */
+.island-glow[data-glow="breathe"] > * { animation: island-glow-breathe 4.2s ease-in-out infinite; }
+@keyframes island-glow-breathe {
+  0%, 100% { opacity: 0.25; }
+  50%      { opacity: 1; }
+}
+.island-glow[data-glow="breathe"] > b { animation-name: island-glow-breathe-bloom; }
+@keyframes island-glow-breathe-bloom {
+  0%, 100% { opacity: 0.1; scale: 0.7 1; }
+  50%      { opacity: 0.6; scale: 1 1; }
+}
+
+/* sweep: a bright spot runs along the edge now and then, over a faint line */
+.island-glow[data-glow="sweep"] {
+  --paint:
+    /* a long accent tail behind a short white head, since it runs left to right */
+    linear-gradient(90deg, transparent 34%, var(--accent) 48%, #fff 50.5%, transparent 55%),
+    linear-gradient(color-mix(in srgb, var(--accent) 30%, transparent) 0 0);
+  --paint-size: 250% 100%, 100% 100%;
+}
+.island-glow[data-glow="sweep"] > * {
+  background-repeat: no-repeat;
+  animation: island-glow-sweep 4.8s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+/* with the fill 2.5x the box, 100% puts the spot off the left end and 0% off the right */
+@keyframes island-glow-sweep {
+  0%        { background-position: 100% 0, 0 0; }
+  55%, 100% { background-position: 0% 0, 0 0; }
+}
+
+/* aurora: the accent drifts through two neighbouring hues */
+.island-glow[data-glow="aurora"] {
+  --paint: linear-gradient(
+    90deg,
+    var(--accent),
+    color-mix(in oklch, var(--accent) 45%, #38e8ff) 25%,
+    var(--accent) 50%,
+    color-mix(in oklch, var(--accent) 45%, #ff5c8a) 75%,
+    var(--accent)
+  );
+  --paint-size: 200% 100%;
+}
+.island-glow[data-glow="aurora"] > * { animation: island-glow-drift 9s linear infinite; }
+.island-glow[data-glow="aurora"] > b { opacity: 0.55; }
+/* the fill repeats, and 200% moves it exactly one width, so the loop is seamless */
+@keyframes island-glow-drift {
+  to { background-position: 200% 0; }
+}
+
+[data-reduce] .island-glow > * { animation: none; }
+[data-reduce] .island-glow[data-glow="sweep"] > * { background-position: 50% 0, 0 0; }
+@media (prefers-reduced-motion: reduce) {
+  .island-glow > * { animation: none; }
+  .island-glow[data-glow="sweep"] > * { background-position: 50% 0, 0 0; }
+}
+
+/* -------------------------------------------------------- rest effects -- */
+
+/*
+ * A little scene along the bottom of the island (RestEffect.tsx). It
+ * sits inside the shape, under the content, so the shape clips it to its own
+ * outline and the clock stays on top. Every particle moves by transform and
+ * opacity only, so the compositor runs it without repainting the page, and it
+ * all stops while it is not meant to show. Falling things go the island's full
+ * height (`cqh`), so they reach the bottom of an open panel as well as the pill.
+ */
+.island-fx {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+.island-fx[data-on] { opacity: 1; }
+.island-fx:not([data-on]) * { animation-play-state: paused; }
+.island-fx > * { position: absolute; display: block; }
+
+/* snow: flakes drift down and a soft drift piles along the bottom curve */
+[data-fx="snow"] > i {
+  top: -4px;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0;
+  animation: fx-snow var(--t) linear var(--d) infinite;
+}
+@keyframes fx-snow {
+  0%   { opacity: 0; transform: translate(0, 0); }
+  12%  { opacity: var(--o); }
+  50%  { transform: translate(var(--dx), calc(50cqh + 2px)); }
+  82%  { opacity: var(--o); }
+  100% { opacity: 0; transform: translate(0, calc(100cqh + 2px)); }
+}
+[data-fx="snow"] > b {
+  inset-inline: 0;
+  bottom: 0;
+  height: 6px;
+  opacity: 0.85;
+  background:
+    radial-gradient(circle at 50% 100%, #fff 3px, transparent 3.6px) 0 100% / 9px 5px repeat-x,
+    radial-gradient(circle at 50% 100%, #f1f5ff 4px, transparent 4.6px) 4px 100% / 14px 6px repeat-x,
+    linear-gradient(#fff 0 0) 0 100% / 100% 1.5px no-repeat;
+  filter: drop-shadow(0 -1px 2px rgba(200, 220, 255, 0.35));
+}
+
+/* rain: fine streaks, and rings spreading on a thin sheet of water */
+[data-fx="rain"] > i {
+  top: -12px;
+  left: var(--x);
+  width: 1.5px;
+  height: var(--s);
+  border-radius: 1px;
+  background: linear-gradient(rgba(205, 228, 255, 0), rgba(215, 235, 255, 0.95));
+  opacity: calc(0.35 + var(--o));
+  rotate: 8deg;
+  animation: fx-rain var(--t) linear var(--d) infinite;
+}
+@keyframes fx-rain {
+  from { transform: translate(0, 0); }
+  to   { transform: translate(calc(var(--dx) - 5px), calc(100cqh + 12px)); }
+}
+[data-fx="rain"] > u {
+  bottom: 1px;
+  left: var(--x);
+  width: 12px;
+  height: 3px;
+  margin-left: -6px;
+  border-radius: 50%;
+  border: 1px solid rgba(205, 228, 255, 0.85);
+  opacity: 0;
+  animation: fx-ripple var(--t) ease-out var(--d) infinite;
+}
+@keyframes fx-ripple {
+  0%       { opacity: 0.9; transform: scale(0.2); }
+  45%, 100% { opacity: 0; transform: scale(1.5); }
+}
+[data-fx="rain"] > b {
+  inset-inline: 0;
+  bottom: 0;
+  height: 5px;
+  background: linear-gradient(transparent, rgba(120, 170, 255, 0.42));
+}
+
+/* ocean: three swells rolling at different speeds, tinted toward the accent */
+[data-fx="ocean"] > s {
+  bottom: -1px;
+  left: 0;
+  width: calc(100% + 48px);
+  height: 9px;
+  background: color-mix(in oklch, #1d8cf0 78%, var(--accent));
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 10' preserveAspectRatio='none'%3E%3Cpath d='M0 4Q12 0 24 4T48 4V10H0z'/%3E%3C/svg%3E") 0 0 / 48px 100% repeat-x;
+  animation: fx-swell 5s linear infinite;
+}
+[data-fx="ocean"] > s:nth-child(1) {
+  height: 12px;
+  opacity: 0.35;
+  background: color-mix(in oklch, #38bdf8 70%, var(--accent));
+  animation-duration: 7.5s;
+  animation-direction: reverse;
+}
+[data-fx="ocean"] > s:nth-child(2) {
+  height: 10px;
+  opacity: 0.55;
+  animation-duration: 5.5s;
+  translate: -17px 0;
+}
+[data-fx="ocean"] > s:nth-child(3) {
+  height: 7px;
+  opacity: 0.9;
+  background: color-mix(in oklch, #0b5fd0 80%, var(--accent));
+  animation-duration: 3.8s;
+  translate: -31px 0;
+}
+/* one wavelength is 48px, so sliding by exactly that loops without a seam */
+@keyframes fx-swell {
+  to { transform: translateX(-48px); }
+}
+
+/* embers: sparks lift off a warm glow along the bottom and fade */
+[data-fx="embers"] > i {
+  bottom: -2px;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: #ffc46b;
+  box-shadow: 0 0 3px 1px rgba(255, 120, 30, 0.8);
+  opacity: 0;
+  animation: fx-ember var(--t) ease-out var(--d) infinite;
+}
+@keyframes fx-ember {
+  0%   { opacity: 0; transform: translate(0, 0) scale(1); }
+  15%  { opacity: var(--o); }
+  60%  { transform: translate(calc(var(--dx) * 0.6), -16px) scale(0.85); }
+  100% { opacity: 0; transform: translate(var(--dx), -27px) scale(0.4); }
+}
+[data-fx="embers"] > b {
+  inset-inline: 0;
+  bottom: 0;
+  height: 14px;
+  background: radial-gradient(60% 100% at 50% 100%, rgba(255, 110, 25, 0.5), transparent);
+  animation: fx-flicker 2.6s ease-in-out infinite alternate;
+}
+@keyframes fx-flicker {
+  0%   { opacity: 0.55; }
+  35%  { opacity: 0.9; }
+  60%  { opacity: 0.65; }
+  100% { opacity: 1; }
+}
+
+/* fireflies: a few soft lights wandering low and blinking slowly */
+[data-fx="fireflies"] > i {
+  top: var(--y);
+  left: var(--x);
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #e6ff8a;
+  box-shadow: 0 0 4px 1.5px rgba(205, 255, 90, 0.7);
+  animation:
+    fx-wander var(--t) ease-in-out var(--d) infinite alternate,
+    fx-blink calc(var(--t) / 2.5) ease-in-out var(--d) infinite;
+}
+@keyframes fx-wander {
+  33% { transform: translate(calc(var(--dx) * 0.4), var(--dy)); }
+  66% { transform: translate(calc(var(--dx) * -0.3), calc(var(--dy) * -0.6)); }
+  100% { transform: translate(var(--dx), calc(var(--dy) * 0.3)); }
+}
+@keyframes fx-blink {
+  0%, 100% { opacity: 0.1; }
+  50%      { opacity: var(--o); }
+}
+[data-fx="fireflies"] > b { display: none; }
+
+/* held still: no falling or rising, just the settled part of each scene */
+[data-reduce] .island-fx * { animation: none; }
+[data-reduce] [data-fx="snow"] > i,
+[data-reduce] [data-fx="rain"] > i,
+[data-reduce] [data-fx="rain"] > u,
+[data-reduce] [data-fx="embers"] > i { display: none; }
+[data-reduce] [data-fx="fireflies"] > i { opacity: var(--o); }
+@media (prefers-reduced-motion: reduce) {
+  .island-fx * { animation: none; }
+  [data-fx="snow"] > i, [data-fx="rain"] > i, [data-fx="rain"] > u, [data-fx="embers"] > i { display: none; }
+  [data-fx="fireflies"] > i { opacity: var(--o); }
+}

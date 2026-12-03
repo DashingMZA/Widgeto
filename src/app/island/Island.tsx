@@ -3,8 +3,11 @@ import {
   fetchBattery, fetchNet, fetchSystem, fetchWeather,
   type BatteryStats,
 } from "@/shared/ipc/commands";
-import { ISLAND_EVT, ISLAND_SIDE_PAD, ISLAND_WINDOW, type Clip, type FoundText, type Privacy } from "@/shared/island/protocol";
-import type { IslandAlign } from "@/shared/types/settings";
+import type { Mic } from "@/shared/ipc/capture";
+import {
+  ISLAND_EVT, ISLAND_SIDE_PAD, ISLAND_WINDOW, type CaptureAct, type Clip, type FoundText, type Privacy,
+} from "@/shared/island/protocol";
+import type { CaptureOptions, IslandAlign } from "@/shared/types/settings";
 import { isTauri } from "@/shared/lib/env";
 import { invoke, useIslandBridge, useTauriEvent, type Simulate } from "./data/bridge";
 import { useVolume } from "./data/useVolume";
@@ -14,11 +17,12 @@ import { useIslandRadio, type RadioRemote } from "./data/useIslandRadio";
 import { useFocus, type FocusMode } from "./data/useFocus";
 import { useActivities, type Activity } from "./data/useActivities";
 import { useAsk } from "./data/useAsk";
+import { REC_TONE, useCapture, type CaptureCtl, type CaptureView } from "./data/useCapture";
 import { useNow, usePoll, useSettled } from "./data/usePoll";
 import { SAMPLE_BATTERY, SAMPLE_NET, SAMPLE_SYSTEM, SAMPLE_WEATHER } from "./data/sample";
 import { CALM, GROW, SETTLE } from "./lib/spring";
 import { chime } from "./lib/chime";
-import { IdleCompact, LyricCompact, MediaCompact, PrivacyDots, RadioCompact, TimerBubble, TimerCompact, VolumeHud } from "./views/Compact";
+import { IdleCompact, LyricCompact, MediaCompact, PrivacyDots, RadioCompact, RecCompact, TimerBubble, TimerCompact, VolumeHud } from "./views/Compact";
 import { CAMERA_TONE, MIC_TONE } from "./views/glyphs";
 import { Toast } from "./views/Toast";
 import { TuckHandle } from "./views/TuckHandle";
@@ -28,8 +32,11 @@ import { digits, t, useT } from "./i18n";
 import { fmtNumber } from "@/shared/i18n/format";
 import { getLang, isRtl } from "@/shared/i18n/locale";
 import { FOCUS_DONE_EVT, INBOX_EVT } from "@/shared/widgets/inbox";
+import { RestEffect } from "@/shared/island/RestEffect";
 
-type Mode = "hidden" | "tucked" | "idle" | "media" | "timer" | "volume" | "toast" | "expanded";
+type Mode = "hidden" | "tucked" | "idle" | "media" | "timer" | "rec" | "volume" | "toast" | "expanded";
+/** What counts as an activity for the glow and the scene: everything shown in the closed island but rest. */
+const ACTIVITY_MODES: ReadonlySet<Mode> = new Set(["media", "timer", "rec", "volume", "toast"]);
 
 interface Shape {
   w: number;
@@ -43,6 +50,7 @@ const SHAPES: Record<Mode, Shape> = {
   idle: { w: 176, h: 34, r: 17 },
   media: { w: 236, h: 34, r: 17 },
   timer: { w: 216, h: 34, r: 17 },
+  rec: { w: 196, h: 34, r: 17 },
   volume: { w: 264, h: 38, r: 19 },
   toast: { w: 372, h: 70, r: 34 },
   expanded: { w: 468, h: 192, r: 40 },
@@ -51,19 +59,32 @@ const SHAPES: Record<Mode, Shape> = {
 /** The Radio tab opens taller: room for a row or two of stations under the controls. */
 const RADIO_OPEN: Shape = { w: 468, h: 262, r: 40 };
 
+/** The Capture tab is as tall as what it shows, and the Mixer has a list. */
+const CAPTURE_OPEN: Record<CaptureView, Shape> = {
+  home: { w: 468, h: 282, r: 40 },
+  colour: { w: 468, h: 384, r: 40 },
+  recent: { w: 468, h: 320, r: 40 },
+};
+const MIXER_OPEN: Shape = { w: 468, h: 340, r: 40 };
+/** A pop-out with more than one button. */
+const TOAST_WIDE: Shape = { w: 430, h: 70, r: 34 };
+
 /** The music pill while a line is being sung: room for the words between cover and bars. */
 const MEDIA_LYRICS: Shape = { w: 340, h: 34, r: 17 };
 /** Now playing with the lyrics showing: the transport moves down to make way for them. */
 const LYRICS_OPEN: Shape = { w: 468, h: 316, r: 40 };
 
-/** Extra pill width per privacy dot. */
+/** Extra pill width per privacy dot, and for the muted microphone. */
 const DOT_W = 13;
+const OFF_W = 17;
 /** How long the volume pop-out lingers after the last change. */
 const HUD_MS = 1400;
 /** How long the hotkey holds the island open waiting for the field to take focus. */
 const ASK_HOLD_MS = 4000;
 /** How long the open island takes to fold up, before the screen is frozen. */
 const FOLD_MS = 450;
+/** Tabs with something of their own to scroll. */
+const OWN_WHEEL: Tab[] = ["ask", "radio", "mixer", "capture"];
 /** One notch of the scroll wheel over the island. */
 const WHEEL_STEP = 0.04;
 
@@ -103,7 +124,7 @@ export default function Island() {
   // re-render on a language switch, for the strings built right here
   useT();
   const live = isTauri();
-  const { cfg, nativeHover, fullscreen, volume: nativeVolume, privacy, caps, simulate } = useIslandBridge();
+  const { cfg, nativeHover, fullscreen, volume: nativeVolume, privacy, caps, mic, simulate } = useIslandBridge();
 
   /* ---------------------------------------------------------------- hover */
   const [domHover, setDomHover] = useState(false);
@@ -214,6 +235,29 @@ export default function Island() {
   // a pop-out with a button is there to be pressed: resting on it must not
   // swap it for the open island, though a click beside the button still does
   const [offering, setOffering] = useState(false);
+
+  /** open on the Capture tab, whatever is going on */
+  const [captureView, setCaptureView] = useState<CaptureView>("home");
+  const openCapture = useCallback(
+    (view: CaptureView) => {
+      setTucked(false);
+      askOpening.current = true;
+      setTab("capture");
+      setCaptureView(view);
+      setHoverHold(false);
+      setClicked(hoverRef.current);
+      setAskHold(true);
+      setExpanded(true);
+    },
+    [setTucked],
+  );
+  // a field that goes away while it has the focus never says it lost it
+  const capturing = tab === "capture";
+  useEffect(() => () => setAskFocused(false), [captureView, capturing]);
+  useEffect(() => {
+    if (!expanded) setCaptureView("home");
+  }, [expanded]);
+
   const byPointer = clickOnly ? clicked && hover : hover && !hoverHold && (!offering || clicked);
   // folded out of the way while text is picked off the screen
   const [picking, setPicking] = useState(false);
@@ -253,7 +297,7 @@ export default function Island() {
   // tucked, pop-outs wait (and go stale) instead of covering the top of the screen
   const activities = useActivities(expanded || tucked || (fullscreen && cfg.hideInFullscreen), hover);
   const { push: queueActivity, dismiss } = activities;
-  useEffect(() => setOffering(!!activities.current?.action), [activities.current]);
+  useEffect(() => setOffering(!!activities.current?.actions), [activities.current]);
   // ...and the handle glows briefly in the activity's colour instead
   const [ping, setPing] = useState({ n: 0, tone: "#fff" });
   const push = useCallback(
@@ -321,8 +365,8 @@ export default function Island() {
   const wheelAcc = useRef(0);
   const onWheel = (e: React.WheelEvent) => {
     if (tucked || !cfg.wheelVolume) return;
-    // the Ask tab scrolls its answer instead, the Radio tab its stations
-    if (expanded && (tab === "ask" || tab === "radio")) return;
+    // these scroll what they show instead
+    if (expanded && OWN_WHEEL.includes(tab)) return;
     wheelAcc.current += e.deltaY;
     if (Math.abs(wheelAcc.current) < 40) return;
     volume.nudge(wheelAcc.current < 0 ? WHEEL_STEP : -WHEEL_STEP);
@@ -333,7 +377,7 @@ export default function Island() {
   const allow = cfg.activities;
   useActivityTriggers({ allow, push, track, battery });
   useRadioTriggers({ allow, push, radio });
-  usePresenceTriggers({ allow, push, privacy, caps });
+  usePresenceTriggers({ allow, push, privacy, caps, mic });
   const allowRef = useRef(allow);
   allowRef.current = allow;
   useTauriEvent<string>(INBOX_EVT.note, (line) => {
@@ -364,34 +408,56 @@ export default function Island() {
   });
 
   /* ---------------------------------------------------- text off the screen */
+  // fold up first, so the open panel is not in the frozen picture
+  const fold = useCallback(async () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    setClicked(false);
+    setHoverHold(true);
+    setAskHold(false);
+    setPicking(true);
+    setExpanded(false);
+    await new Promise((done) => setTimeout(done, FOLD_MS));
+  }, []);
+  const unfold = useCallback(() => setPicking(false), []);
+
   // asked for, so the outcome shows whether or not pop-outs are switched on
   const readScreen = useCallback(
     async (fromPanel: boolean) => {
-      if (fromPanel) {
-        // fold up first, so the open panel is not in the frozen picture
-        (document.activeElement as HTMLElement | null)?.blur();
-        setClicked(false);
-        setHoverHold(true);
-        setPicking(true);
-        setExpanded(false);
-        await new Promise((done) => setTimeout(done, FOLD_MS));
-      }
+      if (fromPanel) await fold();
       const hint = t("Drag over the text to copy · Esc to cancel");
       const out = await readText("ocr_pick", { hint, rtl: isRtl(getLang()) });
-      setPicking(false);
+      unfold();
       if (out) push(out);
     },
-    [push],
+    [fold, unfold, push],
   );
   useTauriEvent<null>(ISLAND_EVT.ocr, () => void readScreen(false));
 
-  // the button on the "image copied" pop-out
-  const onAction = () => {
-    const run = activities.current?.action?.run;
+  /* --------------------------------------------------------------- capture */
+  const cap = useCapture({ live, options: cfg.capture, mic, fold, unfold, push, open: openCapture });
+  const capRef = useRef(cap);
+  capRef.current = cap;
+  useTauriEvent<CaptureAct>(ISLAND_EVT.act, (act) => {
+    const c = capRef.current;
+    if (act === "shot") void c.shot("area", false);
+    else if (act === "colour") void c.colour(false);
+    else c.toggle(act === "record" ? "screen" : "voice", "area", false);
+  });
+  // an option switched in the panel is the manager's setting
+  const onOptions = useCallback(
+    (patch: Partial<CaptureOptions>) => {
+      if (simulate) simulate.setCfg((c) => ({ ...c, capture: { ...c.capture, ...patch } }));
+      else void import("@tauri-apps/api/event").then(({ emitTo }) => emitTo("main", ISLAND_EVT.options, patch));
+    },
+    [simulate],
+  );
+
+  // a button on a pop-out
+  const onAction = (run: () => void) => {
     // the pointer is still here; the outcome takes this one's place
     setHoverHold(true);
     dismiss();
-    run?.();
+    run();
   };
 
   // a new version is out; the dialog is waiting in the manager
@@ -417,6 +483,8 @@ export default function Island() {
     }
     // a conversation still being read keeps its place
     if (tab === "ask" && (ask.turns.length > 0 || ask.streaming)) return;
+    // a recording is there to be stopped
+    if (cap.rec.active && tabs.includes("capture")) return setTab("capture");
     if (cfg.defaultTab !== "auto" && tabs.includes(cfg.defaultTab)) return setTab(cfg.defaultTab);
     const wanted: Tab[] = [
       ...(track.media?.playing ? (["media"] as const) : []),
@@ -446,6 +514,8 @@ export default function Island() {
           ? "volume"
           : toast
             ? "toast"
+            : cap.rec.active
+            ? "rec"
             : playing || radioPill
               ? "media"
               : focus.active
@@ -459,11 +529,24 @@ export default function Island() {
   // the pill grows a little to make room for the privacy dots
   const camOn = privacy.camera.length > 0;
   const micOn = privacy.mic.length > 0;
-  const compact = mode === "idle" || mode === "media" || mode === "timer";
-  const extra = compact ? (camOn ? DOT_W : 0) + (micOn ? DOT_W : 0) + (camOn || micOn ? 4 : 0) : 0;
+  const micOff = !!mic?.present && mic.muted;
+  const compact = mode === "idle" || mode === "media" || mode === "timer" || mode === "rec";
+  // the glow and the scene: at rest, then optionally through activities and the open island
+  const look =
+    mode === "idle" ||
+    (cfg.lookWhen !== "rest" && ACTIVITY_MODES.has(mode)) ||
+    (cfg.lookWhen === "always" && mode === "expanded");
+  const extra =
+    compact && (camOn || micOn || micOff) ? (camOn ? DOT_W : 0) + (micOn ? DOT_W : 0) + (micOff ? OFF_W : 0) + 4 : 0;
   const base =
     mode === "tucked" && hover
       ? TUCKED_HOVER
+      : mode === "expanded" && tab === "capture"
+        ? CAPTURE_OPEN[captureView]
+      : mode === "expanded" && tab === "mixer"
+        ? MIXER_OPEN
+      : mode === "toast" && (toast?.actions?.length ?? 0) > 1
+        ? TOAST_WIDE
       : mode === "expanded" && tab === "radio"
         ? RADIO_OPEN
         : lyricsOpen
@@ -505,7 +588,11 @@ export default function Island() {
   /* ------------------------------------------------------ native hit area */
   const shapeRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
+  const earsRef = useRef<HTMLDivElement>(null);
   useHitReport({ live, mode, shape, x, pairW, top, ear, scale, resizing, shapeRef, bubbleRef });
+  // glass only shows through a translucent island, and never under a tucked handle
+  const glassy = live && cfg.blur && cfg.opacity < 1 && mode !== "hidden" && mode !== "tucked";
+  useIslandGlass(glassy, notch, scale, shapeRef, earsRef);
 
   /* ---------------------------------------------------------------- render */
   const temp = useCallback(
@@ -537,6 +624,17 @@ export default function Island() {
           temp={temp}
           volume={volume}
           privacy={privacy}
+          capture={{
+            view: captureView,
+            setView: setCaptureView,
+            cap,
+            mic,
+            options: cfg.capture,
+            keys: cfg.captureKeys,
+            now,
+            onOptions,
+            onFocusChange: onAskFocus,
+          }}
           ai={ai}
           ask={ask}
           askSignal={askSignal}
@@ -572,8 +670,8 @@ export default function Island() {
       content = (
         <TuckHandle
           hover={hover}
-          tone={playing ? (track.tint ?? "#fff") : focus.active ? "var(--accent)" : null}
-          live={playing || focus.active}
+          tone={cap.rec.active ? REC_TONE : playing ? (track.tint ?? "#fff") : focus.active ? "var(--accent)" : null}
+          live={cap.rec.active || playing || focus.active}
           ping={ping}
         />
       );
@@ -590,6 +688,9 @@ export default function Island() {
       break;
     case "timer":
       content = <TimerCompact focus={focus} />;
+      break;
+    case "rec":
+      content = <RecCompact rec={cap.rec} now={now} />;
       break;
     default:
       content = (
@@ -628,6 +729,43 @@ export default function Island() {
         ["--island-bg" as string]: `rgba(0, 0, 0, ${cfg.opacity})`,
       }}
     >
+      {notch && (
+        // The notch's black is drawn here, under the shape: its body and the
+        // two concave fillets that join it to the top edge. The fillets overlap
+        // the body a hair so no seam shows between them, and the opacity is
+        // applied to the group as a whole, so that overlap never doubles up
+        // into a darker line on a see-through island. Both ride the shape's
+        // spring, so they stay glued to its corners.
+        <div className="island-silhouette" aria-hidden style={{ opacity: cfg.opacity }}>
+          <div
+            className="island-backing"
+            style={{
+              top,
+              left: x,
+              width: shape.w,
+              height: shape.h,
+              borderRadius: `${corner}px ${corner}px ${radius}px ${radius}px`,
+              transition: `${moves}, border-radius ${transition}, opacity 260ms ease`,
+              transform: lift,
+            }}
+          />
+          <div
+            ref={earsRef}
+            className="island-ears"
+            style={{
+              left: x,
+              width: shape.w,
+              height: ear,
+              transition: `${moves}, opacity 260ms ease`,
+              transform: lift,
+            }}
+          >
+            <i />
+            <i />
+          </div>
+        </div>
+      )}
+
       <div
         ref={shapeRef}
         className="island-shape"
@@ -653,10 +791,12 @@ export default function Island() {
         }}
         onWheel={onWheel}
       >
+        {/* under the content, so the clock always reads over the scene */}
+        <RestEffect effect={cfg.effect} on={look} />
         <Crossfade k={key} w={shape.w - extra} h={shape.h} shift={-extra / 2}>
           {content}
         </Crossfade>
-        {extra > 0 && <PrivacyDots camera={camOn} mic={micOn} />}
+        {extra > 0 && <PrivacyDots camera={camOn} mic={micOn} off={micOff} />}
         {chatting && (
           <ResizeHandles
             size={{ w: chatW, h: chatH }}
@@ -670,22 +810,26 @@ export default function Island() {
         )}
       </div>
 
-      {notch && (
-        // the two concave fillets that join the notch to the top edge; they
-        // ride the same spring as the shape, so they stay glued to its corners
+      {cfg.glow !== "off" && (
+        // a light along the island's underside; it sits beside the
+        // shape rather than in it, so its bloom can spill below the clipped edge
         <div
-          className="island-ears"
+          className="island-glow"
+          data-glow={cfg.glow}
+          data-on={look || undefined}
           aria-hidden
           style={{
+            top,
             left: x,
             width: shape.w,
-            height: ear,
-            transition: `${moves}, opacity 260ms ease`,
+            height: shape.h,
+            borderRadius: `${corner}px ${corner}px ${radius}px ${radius}px`,
+            transition: `${moves}, border-radius ${transition}, opacity 320ms ease`,
             transform: lift,
           }}
         >
           <i />
-          <i />
+          <b />
         </div>
       )}
 
@@ -708,7 +852,7 @@ export default function Island() {
       </div>
 
       {simulate && import.meta.env.DEV && (
-        <DevPanel push={push} simulate={simulate} nudge={volume.nudge} openAsk={openAsk} tuck={() => setTucked(!tucked)} readImage={readImage} />
+        <DevPanel push={push} simulate={simulate} nudge={volume.nudge} openAsk={openAsk} tuck={() => setTucked(!tucked)} readImage={readImage} cap={cap} />
       )}
     </div>
   );
@@ -835,12 +979,26 @@ function useRadioTriggers({ allow, push, radio }: {
  * microphone or camera, and Caps Lock. The first reading is the baseline, so
  * a call already running when the app starts does not announce itself.
  */
-function usePresenceTriggers({ allow, push, privacy, caps }: {
+function usePresenceTriggers({ allow, push, privacy, caps, mic }: {
   allow: boolean;
   push: (a: Omit<Activity, "id" | "at">) => void;
   privacy: Privacy;
   caps: boolean | undefined;
+  mic: Mic | undefined;
 }) {
+  const lastMic = useRef<Mic | undefined>(undefined);
+  useEffect(() => {
+    const was = lastMic.current;
+    lastMic.current = mic;
+    // plugging one in or out is no change of mind
+    if (!was?.present || !mic?.present || was.muted === mic.muted || !allow) return;
+    push(
+      mic.muted
+        ? { icon: "micoff", title: t("Microphone off"), subtitle: t("Every microphone is muted"), tone: "#f87171", ms: 1800 }
+        : { icon: "mic", title: t("Microphone on"), subtitle: t("It can be heard again"), tone: "#4ade80", ms: 1800 },
+    );
+  }, [mic, allow, push]);
+
   const lastPrivacy = useRef<Privacy | null>(null);
   useEffect(() => {
     const was = lastPrivacy.current;
@@ -952,6 +1110,76 @@ function useHitReport({ live, mode, shape, x, pairW, top, ear, scale, resizing, 
 
 /* ====================================================================== */
 
+/**
+ * Frosted glass behind the island. A transparent webview cannot blur the
+ * desktop itself, so the compositor lays the blur behind the window, clipped
+ * to the outline sent from here (see `glass.rs`). The shape morphs on a CSS
+ * spring inside a window that never resizes, so the outline is re-sent every
+ * frame it moves.
+ */
+function useIslandGlass(
+  on: boolean,
+  notch: boolean,
+  /** the stage's zoom: the outline is measured zoomed, the radius is not */
+  scale: number,
+  shapeRef: React.RefObject<HTMLDivElement | null>,
+  /** the notch's flared corners, which the glass has to reach under too */
+  earsRef: React.RefObject<HTMLDivElement | null>,
+) {
+  const last = useRef("");
+  useEffect(() => {
+    if (!on) {
+      if (last.current !== "off") {
+        last.current = "off";
+        void invoke("island_glass", { area: null }).catch(() => {});
+      }
+      return;
+    }
+    const el = shapeRef.current;
+    if (!el) return;
+    let frame = 0;
+    const tick = () => {
+      frame = 0;
+      const r = el.getBoundingClientRect();
+      const radius = parseFloat(getComputedStyle(el).borderBottomLeftRadius) * scale || 0;
+      const area = {
+        x: Math.round(r.left * 10) / 10,
+        y: Math.round(r.top * 10) / 10,
+        w: Math.round(r.width * 10) / 10,
+        h: Math.round(r.height * 10) / 10,
+        r: Math.round(radius * 10) / 10,
+        squareTop: notch,
+        // the corners ride their own copy of the spring, so read them as they are now
+        ear: notch ? Math.round((earsRef.current?.getBoundingClientRect().height ?? 0) * 10) / 10 : 0,
+      };
+      const sig = JSON.stringify(area);
+      if (sig !== last.current) {
+        last.current = sig;
+        void invoke("island_glass", { area }).catch(() => {});
+      }
+      // keep following while the spring is still moving it
+      if (el.getAnimations().length > 0) frame = requestAnimationFrame(tick);
+    };
+    const kick = () => {
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+    kick();
+    const ro = new ResizeObserver(kick);
+    ro.observe(el);
+    el.addEventListener("transitionrun", kick);
+    el.addEventListener("transitionend", kick);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+      el.removeEventListener("transitionrun", kick);
+      el.removeEventListener("transitionend", kick);
+    };
+  }, [on, notch, scale, shapeRef, earsRef]);
+
+  // take it away with the window
+  useEffect(() => () => void invoke("island_glass", { area: null }).catch(() => {}), []);
+}
+
 const CLIP_TONE = "#38bdf8";
 const CLIP_MS = 2200;
 /** One with a button needs time to be reached. */
@@ -973,7 +1201,7 @@ function clipActivity(c: Clip, readImage: () => void): Omit<Activity, "id" | "at
         ...base,
         title: t("Image"),
         subtitle: c.width && c.height ? `${t("Copied")} · ${digits(`${c.width}×${c.height}`)}` : t("Copied"),
-        action: { label: t("Copy text"), run: readImage },
+        actions: [{ icon: "text", label: t("Copy text"), run: readImage }],
         ms: ACTION_MS,
       };
     case "link":
@@ -1023,7 +1251,8 @@ async function readText(
 }
 
 /** Browser-only: fire each kind of pop-out to look at it. */
-function DevPanel({ push, simulate, nudge, openAsk, tuck, readImage }: {
+function DevPanel({ push, simulate, nudge, openAsk, tuck, readImage, cap }: {
+  cap: CaptureCtl;
   push: (a: Omit<Activity, "id" | "at">) => void;
   readImage: () => void;
   simulate: Simulate;
@@ -1041,6 +1270,7 @@ function DevPanel({ push, simulate, nudge, openAsk, tuck, readImage }: {
     copy: clipActivity({ kind: "text", text: "Meet at the corner café at 6, bring the tickets", count: 48, width: 0, height: 0 }, readImage),
     files: clipActivity({ kind: "files", text: "Quarterly report.pdf", count: 3, width: 0, height: 0 }, readImage),
     image: clipActivity({ kind: "image", text: null, count: 0, width: 1920, height: 1080 }, readImage),
+    micoff: { icon: "micoff", title: "Microphone off", subtitle: "Every microphone is muted", tone: "#f87171" },
   };
   return (
     <div className="island-dev">
@@ -1049,6 +1279,10 @@ function DevPanel({ push, simulate, nudge, openAsk, tuck, readImage }: {
           {k}
         </button>
       ))}
+      <button onClick={() => void cap.shot("area", false)}>shot</button>
+      <button onClick={() => void cap.colour(false)}>colour</button>
+      <button onClick={() => cap.toggle("voice", "area", false)}>rec</button>
+      <button onClick={() => simulate.setMic((m) => ({ present: true, muted: !m?.muted }))}>mic</button>
       <button onClick={() => nudge(0.06)}>vol+</button>
       <button onClick={() => simulate.setVolume((v) => v && { ...v, level: Math.max(0, v.level - 0.06) })}>
         keys-

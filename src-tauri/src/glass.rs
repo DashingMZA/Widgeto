@@ -27,14 +27,44 @@ struct Shape {
     /// corner radius in CSS pixels
     radius: f64,
     circle: bool,
+    /// a part of the window rather than all of it, in CSS pixels
+    area: Option<Area>,
+}
+
+/// The island's outline inside its fixed window, as the page reports it.
+#[derive(Clone, Copy, PartialEq, serde::Deserialize)]
+pub struct Area {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    /// radius of the bottom corners
+    r: f64,
+    /// square top corners: a notch hanging from the window's top edge
+    #[serde(rename = "squareTop")]
+    square_top: bool,
+    /// how far the notch's concave corners flare out either side, 0 for none
+    #[serde(default)]
+    ear: f64,
 }
 
 /// Turn the glass behind the calling widget window on or off.
 #[tauri::command]
 pub fn widget_glass(window: Window, on: bool, radius: f64, circle: bool) -> Result<(), String> {
-    let shape = on.then_some(Shape { radius, circle });
+    let shape = on.then_some(Shape { radius, circle, area: None });
     // Composition objects belong to the thread that runs the window's message
     // loop; the command itself may arrive on another.
+    let w = window.clone();
+    window
+        .run_on_main_thread(move || imp::set(&w, shape))
+        .map_err(|e| e.to_string())
+}
+
+/// Glass behind the island's shape, which morphs inside a window that never
+/// changes size: the page sends its outline as it moves, `None` to take it away.
+#[tauri::command]
+pub fn island_glass(window: Window, area: Option<Area>) -> Result<(), String> {
+    let shape = area.map(|a| Shape { radius: a.r, circle: false, area: Some(a) });
     let w = window.clone();
     window
         .run_on_main_thread(move || imp::set(&w, shape))
@@ -57,11 +87,20 @@ mod imp {
     use std::cell::RefCell;
     use std::collections::HashMap;
     use tauri::Window;
-    use windows::core::{Interface, Result, BOOL};
+    use windows::core::{implement, Interface, Ref, Result, BOOL};
+    use windows::Graphics::{IGeometrySource2D, IGeometrySource2D_Impl};
     use windows::System::DispatcherQueueController;
     use windows::UI::Composition::Desktop::DesktopWindowTarget;
-    use windows::UI::Composition::{CompositionGeometry, Compositor, SpriteVisual};
-    use windows::Win32::Foundation::HWND;
+    use windows::UI::Composition::{CompositionGeometry, CompositionPath, Compositor, SpriteVisual};
+    use windows::Win32::Foundation::{E_NOTIMPL, HWND};
+    use windows::Win32::Graphics::Direct2D::Common::{
+        D2D_SIZE_F, D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED, D2D1_FILL_MODE_WINDING,
+    };
+    use windows::Win32::Graphics::Direct2D::{
+        D2D1CreateFactory, ID2D1Factory, ID2D1Geometry, D2D1_ARC_SEGMENT, D2D1_ARC_SIZE_SMALL,
+        D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
+    };
+    use windows::Win32::System::WinRT::Graphics::Direct2D::{IGeometrySource2DInterop, IGeometrySource2DInterop_Impl};
     use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_HOSTBACKDROPBRUSH};
     use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
     use windows::Win32::System::WinRT::{
@@ -82,6 +121,8 @@ mod imp {
         static QUEUE: RefCell<Option<DispatcherQueueController>> = const { RefCell::new(None) };
         static COMPOSITOR: RefCell<Option<Compositor>> = const { RefCell::new(None) };
         static PANES: RefCell<HashMap<String, Pane>> = RefCell::new(HashMap::new());
+        /// Draws the notch's outline for its clip; made once, on first use.
+        static D2D: RefCell<Option<ID2D1Factory>> = const { RefCell::new(None) };
     }
 
     pub fn set(window: &Window, shape: Option<Shape>) {
@@ -175,6 +216,28 @@ mod imp {
         let (w, h) = (size.width as f32, size.height as f32);
         let compositor = compositor()?;
 
+        if let Some(a) = shape.area {
+            let s = scale as f32;
+            let (x, y, aw, ah) = (a.x as f32 * s, a.y as f32 * s, a.w as f32 * s, a.h as f32 * s);
+            let r = ((a.r * scale) as f32).min(aw.min(ah) / 2.0);
+            let geometry: CompositionGeometry = if a.square_top {
+                // The notch: square on top, round underneath, and flared into the
+                // edge by its two concave corners. No built-in geometry has that
+                // outline, so it is drawn as a Direct2D path.
+                let ear = (a.ear as f32 * s).clamp(0.0, (ah - r).max(0.0));
+                let path = CompositionPath::Create(&notch_outline(x, y, aw, ah, r, ear)?)?;
+                compositor.CreatePathGeometryWithPath(&path)?.cast()?
+            } else {
+                let g = compositor.CreateRoundedRectangleGeometry()?;
+                g.SetOffset(Vector2 { X: x, Y: y })?;
+                g.SetSize(Vector2 { X: aw, Y: ah })?;
+                g.SetCornerRadius(Vector2 { X: r, Y: r })?;
+                g.cast()?
+            };
+            visual.SetClip(&compositor.CreateGeometricClipWithGeometry(&geometry)?)?;
+            return Ok(());
+        }
+
         let geometry: CompositionGeometry = if shape.circle {
             let g = compositor.CreateEllipseGeometry()?;
             g.SetCenter(Vector2 { X: w / 2.0, Y: h / 2.0 })?;
@@ -190,6 +253,75 @@ mod imp {
         };
         visual.SetClip(&compositor.CreateGeometricClipWithGeometry(&geometry)?)?;
         Ok(())
+    }
+
+    /// A Direct2D path, handed to the compositor through the interface it reads
+    /// custom geometry from.
+    #[implement(IGeometrySource2D, IGeometrySource2DInterop)]
+    struct Outline(ID2D1Geometry);
+
+    impl IGeometrySource2D_Impl for Outline_Impl {}
+
+    impl IGeometrySource2DInterop_Impl for Outline_Impl {
+        fn GetGeometry(&self) -> Result<ID2D1Geometry> {
+            Ok(self.0.clone())
+        }
+        fn TryGetGeometryUsingFactory(&self, _factory: Ref<ID2D1Factory>) -> Result<ID2D1Geometry> {
+            Err(E_NOTIMPL.into())
+        }
+    }
+
+    fn d2d() -> Result<ID2D1Factory> {
+        if let Some(f) = D2D.with(|f| f.borrow().clone()) {
+            return Ok(f);
+        }
+        // SAFETY: plain factory creation; only this (the window) thread uses it.
+        let f: ID2D1Factory = unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)? };
+        D2D.with(|slot| *slot.borrow_mut() = Some(f.clone()));
+        Ok(f)
+    }
+
+    /// The notch's whole outline, in physical pixels: the top edge runs out
+    /// over both flared corners, each corner curves down into the side as a
+    /// quarter circle of radius `ear` (the same curve the page draws), and the
+    /// bottom corners are rounded by `r`.
+    fn notch_outline(x: f32, y: f32, w: f32, h: f32, r: f32, ear: f32) -> Result<IGeometrySource2D> {
+        let path = unsafe { d2d()?.CreatePathGeometry()? };
+        let (left, right, bottom) = (x, x + w, y + h);
+        let p = |x: f32, y: f32| Vector2 { X: x, Y: y };
+        let arc = |to: Vector2, radius: f32, clockwise: bool| D2D1_ARC_SEGMENT {
+            point: to,
+            size: D2D_SIZE_F { width: radius, height: radius },
+            rotationAngle: 0.0,
+            sweepDirection: if clockwise { D2D1_SWEEP_DIRECTION_CLOCKWISE } else { D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE },
+            arcSize: D2D1_ARC_SIZE_SMALL,
+        };
+        // SAFETY: a fresh path, filled and closed here on one thread.
+        unsafe {
+            let sink = path.Open()?;
+            sink.SetFillMode(D2D1_FILL_MODE_WINDING);
+            sink.BeginFigure(p(left - ear, y), D2D1_FIGURE_BEGIN_FILLED);
+            sink.AddLine(p(right + ear, y));
+            if ear > 0.0 {
+                sink.AddArc(&arc(p(right, y + ear), ear, false));
+            }
+            sink.AddLine(p(right, bottom - r));
+            if r > 0.0 {
+                sink.AddArc(&arc(p(right - r, bottom), r, true));
+            }
+            sink.AddLine(p(left + r, bottom));
+            if r > 0.0 {
+                sink.AddArc(&arc(p(left, bottom - r), r, true));
+            }
+            sink.AddLine(p(left, y + ear));
+            if ear > 0.0 {
+                sink.AddArc(&arc(p(left - ear, y), ear, false));
+            }
+            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink.Close()?;
+        }
+        let geometry: ID2D1Geometry = path.cast()?;
+        Ok(Outline(geometry).into())
     }
 
     /// The host backdrop brush draws nothing unless the window opts in.

@@ -2,7 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type ActivityIcon =
   | "track" | "charging" | "unplugged" | "battery" | "focus" | "break" | "note"
-  | "mic" | "camera" | "caps" | "update" | "copy" | "radio" | "text";
+  | "mic" | "camera" | "caps" | "update" | "copy" | "radio" | "text"
+  | "shot" | "video" | "voice" | "colour" | "micoff";
+
+/** A button on a pop-out. */
+export interface ActivityAction {
+  icon: "text" | "edit" | "folder" | "open" | "palette" | "mic";
+  label: string;
+  run: () => void;
+}
 
 export interface Activity {
   id: number;
@@ -13,10 +21,12 @@ export interface Activity {
   trailing?: string;
   /** colour for the icon and trailing value */
   tone?: string;
-  /** track activities show the cover */
+  /** track activities show the cover, screenshots the picture */
   art?: string | null;
-  /** a button in place of the value on the right */
-  action?: { label: string; run: () => void };
+  /** a colour to show in place of the icon */
+  swatch?: string;
+  /** buttons in place of the value on the right; only the first shows its name */
+  actions?: ActivityAction[];
   /** how long it stays up; defaults to a few seconds */
   ms?: number;
   at: number;
@@ -52,7 +62,7 @@ export function useActivities(paused: boolean, hover: boolean) {
   }, [paused, current, queue]);
 
   // and retire it
-  const held = hover && !!current?.action;
+  const held = hover && !!current?.actions;
   useEffect(() => {
     if (!current) return;
     if (paused) {

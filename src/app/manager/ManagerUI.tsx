@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { AnimatePresence } from "motion/react";
 import { Tooltip } from "@base-ui/react/tooltip";
 import ManagerChrome from "./chrome/ManagerChrome";
@@ -10,6 +10,7 @@ import Onboarding from "./onboarding/Onboarding";
 import { AboutTab } from "./about/AboutTab";
 import { AiTab } from "./settings/tabs/AiTab";
 import { AppearanceTab } from "./settings/tabs/AppearanceTab";
+import { CaptureTab } from "./settings/tabs/CaptureTab";
 import { IslandTab } from "./settings/tabs/IslandTab";
 import { LayoutTab } from "./settings/tabs/LayoutTab";
 import { ShortcutsTab } from "./settings/tabs/ShortcutsTab";
@@ -18,12 +19,16 @@ import { useApp } from "./store";
 import { TABS, type TabId } from "./settings/tabs";
 import type { WidgetKind } from "@/shared/types/widget";
 
-const PAGES: Record<Exclude<TabId, "desktop">, () => React.ReactElement> = {
+const MachineTab = lazy(() => import("./machine/MachineTab"));
+
+const PAGES: Record<Exclude<TabId, "desktop">, ComponentType> = {
   island: IslandTab,
+  capture: CaptureTab,
   appearance: AppearanceTab,
   layout: LayoutTab,
   ai: AiTab,
   shortcuts: ShortcutsTab,
+  machine: MachineTab,
   system: SystemTab,
   about: AboutTab,
 };
@@ -126,7 +131,9 @@ export default function ManagerUI() {
               <main className="min-w-0 flex-1 overflow-hidden rounded-ss-lg border-s border-t border-white/6 bg-ink-900">
                 <div key={kind ?? tab} className={reduceMotion ? "h-full" : "page-in h-full"}>
                   {Panel ? (
-                    <Panel />
+                    <Suspense>
+                      <Panel />
+                    </Suspense>
                   ) : kind ? (
                     <WidgetPage kind={kind} onBack={closeWidget} />
                   ) : (

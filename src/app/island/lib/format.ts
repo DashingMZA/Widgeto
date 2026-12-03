@@ -26,6 +26,17 @@ export function bytesPerSec(bps: number) {
   return t("{n} B/s", { n: Math.round(bps) });
 }
 
+/** A file's size. */
+export function bytes(n: number) {
+  if (n >= 1024 ** 3) return t("{n} GB", { n: (n / 1024 ** 3).toFixed(1) });
+  if (n >= 1024 ** 2) return t("{n} MB", { n: (n / 1024 ** 2).toFixed(1) });
+  return t("{n} KB", { n: Math.max(1, Math.round(n / 1024)) });
+}
+
+/** "CommandOrControl+Alt+S" as it is on the keyboard. */
+export const prettyKeys = (accelerator: string) =>
+  accelerator.replace(/CommandOrControl|CmdOrCtrl/g, "Ctrl").replace(/\bSuper\b/g, "Win");
+
 /** Turns "Spotify.exe" or an AUMID into something worth showing. */
 export function appLabel(id: string | null) {
   if (!id) return null;

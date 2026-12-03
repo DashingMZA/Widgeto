@@ -2,15 +2,24 @@ mod apps;
 mod cache;
 mod data;
 mod glass;
+mod linger;
+mod machine;
 mod markets;
+mod mixer;
 mod ical;
 mod ai;
+mod ai_cli;
 mod audio;
+mod clip;
 mod island;
+mod library;
 mod lyrics;
 mod ocr;
 mod playhead;
 mod radio;
+mod rec;
+mod screen;
+mod shot;
 mod system;
 
 use tauri::{
@@ -105,17 +114,19 @@ struct TrayItems {
     show_all: MenuItem<tauri::Wry>,
     hide_all: MenuItem<tauri::Wry>,
     tuck_island: MenuItem<tauri::Wry>,
+    stop_rec: MenuItem<tauri::Wry>,
     quit: MenuItem<tauri::Wry>,
 }
 
 /// Tray labels in English and Persian, in menu order.
-fn tray_labels(lang: &str) -> [&'static str; 5] {
+fn tray_labels(lang: &str) -> [&'static str; 6] {
     match lang {
         "fa" => [
             "باز کردن ویجتو",
             "نمایش همه‌ی ویجت‌ها",
             "پنهان کردن همه‌ی ویجت‌ها",
             "جمع یا باز کردن جزیره",
+            "پایان ضبط",
             "خروج",
         ],
         _ => [
@@ -123,20 +134,34 @@ fn tray_labels(lang: &str) -> [&'static str; 5] {
             "Show all widgets",
             "Hide all widgets",
             "Tuck or show the island",
+            "Stop recording",
             "Quit",
         ],
     }
 }
 
+/// "Stop recording" can be pressed only while there is one.
+pub(crate) fn tray_recording(app: &tauri::AppHandle, on: bool) {
+    // asked for, not waited for: while the app is quitting the main thread is
+    // itself waiting for the recording that calls this
+    let items = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(items) = items.try_state::<TrayItems>() {
+            let _ = items.stop_rec.set_enabled(on);
+        }
+    });
+}
+
 /// The manager calls this whenever the UI language changes.
 #[tauri::command]
 fn set_tray_language(items: tauri::State<'_, TrayItems>, lang: String) -> Result<(), String> {
-    let [open, show_all, hide_all, tuck, quit] = tray_labels(&lang);
+    let [open, show_all, hide_all, tuck, stop_rec, quit] = tray_labels(&lang);
     for (item, text) in [
         (&items.open, open),
         (&items.show_all, show_all),
         (&items.hide_all, hide_all),
         (&items.tuck_island, tuck),
+        (&items.stop_rec, stop_rec),
         (&items.quit, quit),
     ] {
         item.set_text(text).map_err(|e| e.to_string())?;
@@ -265,18 +290,55 @@ pub fn run() {
             ai::ai_key_clear,
             ai::ai_key_status,
             ai::ai_next_id,
+            ai_cli::ai_cli_status,
+            ai_cli::ai_cli_login,
             ai::clipboard_text,
             manager_open_settings,
             glass::widget_glass,
+            glass::island_glass,
             audio::volume_get,
             audio::volume_set,
             audio::volume_mute,
+            audio::mic_state,
+            audio::mic_mute,
+            audio::rec_mics,
+            mixer::mixer_read,
+            mixer::mixer_levels,
+            mixer::mixer_device,
+            mixer::mixer_app,
+            mixer::mixer_default,
+            mixer::mixer_route,
+            mixer::mixer_reset,
+            machine::machine_info,
+            machine::machine_live,
             system::media_seek,
             island::island_ready,
             island::island_hit,
             island::island_clipboard,
             ocr::ocr_pick,
             ocr::ocr_clipboard,
+            clip::copy_text,
+            library::library_list,
+            library::library_open,
+            library::library_reveal,
+            library::library_copy,
+            library::library_rename,
+            library::library_trash,
+            library::library_folder,
+            library::library_open_folder,
+            screen::colour_pick,
+            rec::rec_start,
+            rec::rec_stop,
+            rec::rec_pause,
+            rec::rec_status,
+            rec::rec_levels,
+            rec::rec_finish,
+            shot::shot_take,
+            shot::shot_thumb,
+            shot::shot_text,
+            shot::shot_bytes,
+            shot::shot_save,
+            shot::shot_copy,
             apps::launch,
             apps::launch_icon,
             apps::installed_apps,
@@ -292,20 +354,22 @@ pub fn run() {
             let handle = app.handle();
 
             // English until the manager says otherwise (`set_tray_language`)
-            let [l_open, l_show, l_hide, l_tuck, l_quit] = tray_labels("en");
+            let [l_open, l_show, l_hide, l_tuck, l_stop, l_quit] = tray_labels("en");
             let open = MenuItem::with_id(handle, "open", l_open, true, None::<&str>)?;
             let show_all = MenuItem::with_id(handle, "show_all", l_show, true, None::<&str>)?;
             let hide_all = MenuItem::with_id(handle, "hide_all", l_hide, true, None::<&str>)?;
             let tuck_island = MenuItem::with_id(handle, "tuck_island", l_tuck, true, None::<&str>)?;
+            let stop_rec = MenuItem::with_id(handle, "stop_rec", l_stop, false, None::<&str>)?;
             let quit = MenuItem::with_id(handle, "quit", l_quit, true, None::<&str>)?;
             let sep = PredefinedMenuItem::separator(handle)?;
 
-            let menu = Menu::with_items(handle, &[&open, &sep, &show_all, &hide_all, &tuck_island, &sep, &quit])?;
+            let menu = Menu::with_items(handle, &[&open, &sep, &show_all, &hide_all, &tuck_island, &stop_rec, &sep, &quit])?;
             app.manage(TrayItems {
                 open: open.clone(),
                 show_all: show_all.clone(),
                 hide_all: hide_all.clone(),
                 tuck_island: tuck_island.clone(),
+                stop_rec: stop_rec.clone(),
                 quit: quit.clone(),
             });
 
@@ -327,6 +391,7 @@ pub fn run() {
                     "tuck_island" => {
                         let _ = app.emit_to("island", "island:tuck", ());
                     }
+                    "stop_rec" => rec::rec_stop(),
                     "quit" => app.exit(0),
                     _ => {}
                 })
@@ -385,6 +450,9 @@ pub fn run() {
             if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
                 if code.is_none() {
                     api.prevent_exit();
+                } else {
+                    // a recording that is still running gets its file finished
+                    rec::finish();
                 }
             }
         });

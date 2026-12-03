@@ -1,5 +1,6 @@
 import { Page, SettingGroup, SettingRow } from "@/app/manager/ui";
 import { PageIcon } from "@/app/manager/settings/PageIcon";
+import { CaptureKeys } from "../controls/CaptureKeys";
 import { HotkeyField } from "../controls/HotkeyField";
 import { SHORTCUTS } from "../tabs";
 import { useT } from "@/app/manager/i18n";
@@ -30,6 +31,7 @@ export function ShortcutsTab() {
         >
           <HotkeyField field="islandOcrHotkey" />
         </SettingRow>
+        <CaptureKeys />
       </SettingGroup>
 
       <SettingGroup title={t("In this window")}>

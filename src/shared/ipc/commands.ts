@@ -55,7 +55,7 @@ export interface Place {
   lon: number;
 }
 
-async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+export async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw new Error("offline: data commands need the desktop app");
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<T>(cmd, args);

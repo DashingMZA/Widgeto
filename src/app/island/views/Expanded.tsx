@@ -1,8 +1,9 @@
 import {
-  ArrowDown, ArrowUp, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, MemoryStick, MicVocal,
-  Music, Pause, Play, Radio, Repeat, Repeat1, RotateCcw, ScanText, Shuffle, SkipBack, SkipForward, Sparkles, Timer,
+  ArrowDown, ArrowUp, ArrowUpRight, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, MemoryStick, MicVocal,
+  Music, Pause, Play, Radio, Repeat, Repeat1, RotateCcw, ScanText, Shuffle, SkipBack, SkipForward, SlidersVertical,
+  Sparkles, SquareDashedMousePointer, Timer,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { BatteryStats, NetStats, SystemStats, Weather } from "@/shared/ipc/commands";
 import type { Privacy } from "@/shared/island/protocol";
 import { ampm, appLabel, bytesPerSec, clock, mmss } from "../lib/format";
@@ -14,6 +15,8 @@ import type { AskState } from "../data/useAsk";
 import type { AiTarget } from "@/shared/ai/client";
 import type { IslandTab } from "@/shared/types/settings";
 import { LyricsView } from "@/shared/media/LyricsView";
+import { openManagerSettings } from "@/shared/ai/client";
+import type { CapturePanelProps } from "./CapturePanel";
 import { AskPanel } from "./AskPanel";
 import { RadioPanel } from "./RadioPanel";
 import type { RadioRemote } from "../data/useIslandRadio";
@@ -24,12 +27,18 @@ import { getLang, isRtl } from "@/shared/i18n/locale";
 import { conditionLabel } from "@/shared/i18n/weather";
 import { digits, useT } from "../i18n";
 
+// opened now and then, so they are fetched when they first are
+const CapturePanel = lazy(() => import("./CapturePanel"));
+const MixerPanel = lazy(() => import("./MixerPanel"));
+
 export type Tab = IslandTab;
 
 const TABS = [
   { id: "media", icon: Music, label: "Now playing" },
   { id: "radio", icon: Radio, label: "Radio" },
   { id: "focus", icon: Timer, label: "Focus" },
+  { id: "capture", icon: SquareDashedMousePointer, label: "Capture" },
+  { id: "mixer", icon: SlidersVertical, label: "Mixer" },
   { id: "system", icon: Gauge, label: "System" },
   { id: "today", icon: CalendarDays, label: "Today" },
   { id: "ask", icon: Sparkles, label: "Ask AI" },
@@ -58,6 +67,7 @@ export interface ExpandedProps {
   temp: (c: number) => string;
   volume: VolumeCtl;
   privacy: Privacy;
+  capture: CapturePanelProps;
   /** null while Ask AI is off, which also hides its tab */
   ai: AiTarget | null;
   ask: AskState;
@@ -74,6 +84,8 @@ export function Expanded(p: ExpandedProps) {
   const t = useT();
   const d = new Date(p.now);
   const tabs = TABS.filter((x) => p.tabs.includes(x.id) && (x.id !== "ask" || p.ai));
+  // a long strip leaves no room for the date; Today has it
+  const crowded = tabs.length > 6;
   const i = tabs.findIndex((x) => x.id === p.tab);
   // the strip runs the other way in Persian, and so must the thumb under it
   const dir = isRtl(getLang()) ? -1 : 1;
@@ -96,9 +108,13 @@ export function Expanded(p: ExpandedProps) {
           ))}
         </nav>
         <span className="flex items-center text-[11.5px] font-semibold text-white/45">
-          <PrivacyChip privacy={p.privacy} />
-          {fmtDate(d, { weekday: "short", day: "numeric", month: "short" })}
-          <span className="mx-1.5 text-white/20">·</span>
+          <PrivacyChip privacy={p.privacy} short={crowded} />
+          {!crowded && (
+            <>
+              {fmtDate(d, { weekday: "short", day: "numeric", month: "short" })}
+              <span className="mx-1.5 text-white/20">·</span>
+            </>
+          )}
           <span className="tabular-nums text-white/80">{clock(d, p.h24)}</span>
           <button
             type="button"
@@ -131,6 +147,10 @@ export function Expanded(p: ExpandedProps) {
         {p.tab === "media" && <MediaPanel track={p.track} lyrics={p.lyrics} calm={p.calm} now={p.now} volume={p.volume} />}
         {p.tab === "radio" && <RadioPanel radio={p.radio} onFocusChange={p.onAskFocus} />}
         {p.tab === "focus" && <FocusPanel focus={p.focus} />}
+        <Suspense fallback={null}>
+          {p.tab === "capture" && <CapturePanel {...p.capture} />}
+          {p.tab === "mixer" && <MixerPanel />}
+        </Suspense>
         {p.tab === "system" && <SystemPanel system={p.system} net={p.net} battery={p.battery} />}
         {p.tab === "today" && (
           <TodayPanel now={d} h24={p.h24} weather={p.weather} temp={p.temp} battery={p.battery} />
@@ -324,7 +344,7 @@ function VolumeControl({ volume, wide }: { volume: VolumeCtl; wide?: boolean }) 
 }
 
 /** "● Mic · Zoom" in the header while something is listening or watching. */
-function PrivacyChip({ privacy }: { privacy: Privacy }) {
+function PrivacyChip({ privacy, short }: { privacy: Privacy; short: boolean }) {
   const t = useT();
   const items = [
     ...privacy.camera.map((a) => ({ a, tone: CAMERA_TONE, what: t("Camera") })),
@@ -332,6 +352,15 @@ function PrivacyChip({ privacy }: { privacy: Privacy }) {
   ];
   if (!items.length) return null;
   const first = items[0];
+  if (short) {
+    return (
+      <span className="me-2 flex items-center gap-1" title={items.map((x) => `${x.what} · ${x.a}`).join("\n")}>
+        {[...new Set(items.map((x) => x.tone))].map((tone) => (
+          <i key={tone} className="island-privacy-dot" style={{ background: tone, color: tone }} />
+        ))}
+      </span>
+    );
+  }
   return (
     <span className="me-2.5 flex items-center gap-1.5 rounded-full bg-white/8 px-2 py-0.5 text-[10.5px] text-white/70">
       <i className="island-privacy-dot" style={{ background: first.tone, color: first.tone }} />
@@ -451,6 +480,14 @@ function SystemPanel({ system, net, battery }: { system?: SystemStats; net?: Net
       <div className="island-stat">
         <div className="island-stat-label">
           <ArrowDown size={12} /> {t("Network")}
+          <button
+            className="ms-auto -me-1 text-white/40 transition-colors hover:text-white"
+            title={t("All about this PC")}
+            aria-label={t("All about this PC")}
+            onClick={() => void openManagerSettings("machine").catch(() => {})}
+          >
+            <ArrowUpRight size={13} className="rtl:-scale-x-100" />
+          </button>
         </div>
         <div className="mt-auto text-[15px] leading-tight font-bold tabular-nums text-white">
           {net ? bytesPerSec(net.downBps) : "–"}

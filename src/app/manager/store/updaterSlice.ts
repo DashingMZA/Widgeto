@@ -1,3 +1,4 @@
+import { finishRec } from "@/shared/ipc/capture";
 import { isTauri } from "@/shared/lib/env";
 import type { Slice, UpdaterSlice } from "./types";
 
@@ -32,7 +33,7 @@ export const createUpdaterSlice: Slice<UpdaterSlice> = (set, get) => ({
     if (!found) return;
     let total = 0;
     let downloaded = 0;
-    await found.downloadAndInstall((event) => {
+    await found.download((event) => {
       if (event.event === "Started") total = event.data.contentLength ?? 0;
       if (event.event === "Progress") {
         downloaded += event.data.chunkLength;
@@ -42,6 +43,9 @@ export const createUpdaterSlice: Slice<UpdaterSlice> = (set, get) => ({
       }
       if (event.event === "Finished") onProgress?.(100);
     });
+    // installing ends the app, so a recording is saved first
+    await finishRec().catch(() => {});
+    await found.install();
     const { relaunch } = await import("@tauri-apps/plugin-process");
     await relaunch();
   },

@@ -3,6 +3,7 @@
 @import "../../shared/styles/tokens.css";
 @import "../../shared/styles/base.css";
 @import "../../shared/styles/components.css";
+@import "../../shared/styles/island-rest.css";
 
 @source "../../shared";
 @source "../../app/manager";

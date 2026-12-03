@@ -6,7 +6,7 @@
  */
 import type { AiTarget } from "@/shared/ai/client";
 import type { Lang } from "@/shared/i18n/locale";
-import type { IslandAlign, IslandIdle, IslandStyle, IslandTab } from "@/shared/types/settings";
+import type { CaptureOptions, IslandAlign, IslandEffect, IslandGlow, IslandIdle, IslandLookWhen, IslandStyle, IslandTab } from "@/shared/types/settings";
 
 export const ISLAND_LABEL = "island";
 
@@ -44,9 +44,18 @@ export const ISLAND_EVT = {
   tuck: "island:tuck",
   /** manager -> island: the copy-text-from-screen hotkey was pressed */
   ocr: "island:ocr",
+  /** native -> island: the microphones were muted or turned back on */
+  mic: "island:mic",
+  /** manager -> island: a capture hotkey was pressed (payload: a CaptureAct) */
+  act: "island:act",
+  /** island -> manager: a capture option was changed in the panel (payload: the changed ones) */
+  options: "island:options",
   /** manager -> island: a newer version is ready to install (payload: the version) */
   update: "island:update",
 } as const;
+
+/** What a capture hotkey asks for. */
+export type CaptureAct = "shot" | "record" | "voice" | "colour";
 
 /** What was just copied, as the native watcher describes it. */
 export interface Clip {
@@ -97,6 +106,8 @@ export interface IslandConfig {
   scale: number;
   roundness: number;
   opacity: number;
+  /** frosted glass behind it while `opacity` is below 1 */
+  blur: boolean;
   earSize: number;
   openOn: "hover" | "click";
   openDelay: number;
@@ -107,11 +118,20 @@ export interface IslandConfig {
   /** tabs the user switched off; Ask is governed by `ai` */
   hiddenTabs: IslandTab[];
   idle: IslandIdle;
+  /** a glow along the bottom edge while it rests */
+  glow: IslandGlow;
+  /** a scene along the bottom while it rests */
+  effect: IslandEffect;
+  /** when the glow and the scene show */
+  lookWhen: IslandLookWhen;
   /** the Weather widget's place, reused so the island needs no setting of its own */
   weatherPlace: string | null;
   /** its coordinates, when the place was picked from the city search */
   weatherAt: { lat: number; lon: number } | null;
   focus: { focusMin: number; shortMin: number; longMin: number };
+  capture: CaptureOptions;
+  /** the capture shortcuts, to show beside their buttons */
+  captureKeys: Record<CaptureAct | "mic", string>;
   /** null while Ask AI is switched off */
   ai: (AiTarget & { hotkey: string }) | null;
 }

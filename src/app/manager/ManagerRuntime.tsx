@@ -2,7 +2,9 @@ import { useEffect, useRef } from "react";
 import { accentTones } from "@/app/manager/lib/accent";
 import { useApp } from "./store";
 import { useDesktopSync } from "./desktop/useDesktopSync";
-import { announceUpdate, askIsland, bindOcrHotkey, bindTuckHotkey, useIslandSync } from "./desktop/island";
+import {
+  announceUpdate, askIsland, bindActHotkey, bindMicHotkey, bindOcrHotkey, bindTuckHotkey, useIslandSync,
+} from "./desktop/island";
 import { useManagerVisible } from "./useManagerVisible";
 import { useRadioHost } from "./radio/host";
 import { bindHotkey } from "./desktop/hotkeys";
@@ -112,6 +114,16 @@ export default function ManagerRuntime() {
   useEffect(() => {
     void bindOcrHotkey(islandOn ? ocrHotkey : "");
   }, [ocrHotkey, islandOn]);
+
+  // ...and the captures, which the island carries out
+  const { shotHotkey, recHotkey, voiceHotkey, colourHotkey, micHotkey } = useApp((s) => s.settings);
+  useEffect(() => void bindActHotkey("shot", islandOn ? shotHotkey : ""), [shotHotkey, islandOn]);
+  useEffect(() => void bindActHotkey("record", islandOn ? recHotkey : ""), [recHotkey, islandOn]);
+  useEffect(() => void bindActHotkey("voice", islandOn ? voiceHotkey : ""), [voiceHotkey, islandOn]);
+  useEffect(() => void bindActHotkey("colour", islandOn ? colourHotkey : ""), [colourHotkey, islandOn]);
+  // muting the microphone works with the island off too
+  const onboarded = useApp((s) => s.settings.onboarded);
+  useEffect(() => void bindMicHotkey(onboarded ? micHotkey : ""), [micHotkey, onboarded]);
 
   // the island's "Open settings" -> remember which tab, for when the UI mounts
   useEffect(() => {

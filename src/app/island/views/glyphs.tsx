@@ -1,6 +1,7 @@
 import {
-  BatteryCharging, BatteryLow, BatteryMedium, CaseUpper, Cloud, CloudLightning, CloudRain, CloudSnow,
-  CloudSun, ClipboardCheck, Coffee, Download, Mic, PlugZap, ScanText, StickyNote, Sun, Timer, Video, Volume1, Volume2, VolumeX,
+  AudioLines, BatteryCharging, BatteryLow, BatteryMedium, CaseUpper, Cloud, CloudLightning, CloudRain, CloudSnow,
+  CloudSun, ClipboardCheck, Coffee, Download, Image, Mic, MicOff, Pipette, PlugZap, ScanText, StickyNote, Sun, Timer,
+  Video, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import type { Volume, Weather } from "@/shared/ipc/commands";
 import type { ActivityIcon } from "../data/useActivities";
@@ -42,6 +43,16 @@ export function ActivityGlyph({ icon, size }: { icon: ActivityIcon; size: number
       return <ClipboardCheck size={size} />;
     case "text":
       return <ScanText size={size} />;
+    case "shot":
+      return <Image size={size} />;
+    case "video":
+      return <Video size={size} />;
+    case "voice":
+      return <AudioLines size={size} />;
+    case "colour":
+      return <Pipette size={size} />;
+    case "micoff":
+      return <MicOff size={size} />;
     default:
       return <BatteryMedium size={size} />;
   }

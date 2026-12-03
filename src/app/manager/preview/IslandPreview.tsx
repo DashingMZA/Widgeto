@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { BatteryMedium, CalendarDays, CloudSun, Gauge, Music, Pause, Radio, SkipBack, SkipForward, Sparkles, Timer } from "lucide-react";
+import {
+  BatteryMedium, CalendarDays, Camera, CloudSun, Gauge, Music, Pause, Radio, SkipBack, SkipForward, SlidersVertical,
+  Sparkles, Timer,
+} from "lucide-react";
 import { useApp } from "@/app/manager/store";
 import { digits, useT } from "@/app/manager/i18n";
 import { fmtDate } from "@/shared/i18n/format";
@@ -17,6 +20,8 @@ export const ISLAND_TAB_ICON = {
   media: Music,
   radio: Radio,
   focus: Timer,
+  capture: Camera,
+  mixer: SlidersVertical,
   system: Gauge,
   today: CalendarDays,
   ask: Sparkles,
@@ -117,6 +122,9 @@ export function IslandPreview() {
               roundness={s.islandRoundness}
               opacity={s.islandOpacity}
               earSize={s.islandEarSize}
+              glow={open && s.islandLookWhen !== "always" ? "off" : s.islandGlow}
+              effect={open && s.islandLookWhen !== "always" ? "none" : s.islandEffect}
+              blur={s.islandBlur && !s.lowMemory}
               className="-translate-x-1/2 transition-[width,height] duration-300 ease-out-expo"
             >
               {open ? (

@@ -3,18 +3,25 @@ import { RotateCcw, X } from "lucide-react";
 import { useApp, DEFAULT_SETTINGS } from "@/app/manager/store";
 import { bindCaptureHotkey } from "@/app/manager/desktop/captureWindow";
 import { bindHotkey } from "@/app/manager/desktop/hotkeys";
-import { askIsland, bindOcrHotkey, bindTuckHotkey } from "@/app/manager/desktop/island";
+import { askIsland, bindActHotkey, bindMicHotkey, bindOcrHotkey, bindTuckHotkey } from "@/app/manager/desktop/island";
 import { isTauri } from "@/shared/lib/env";
 import { cn } from "@/app/manager/ui";
 import { useT } from "@/app/manager/i18n";
 
-type Field = "captureHotkey" | "aiHotkey" | "islandTuckHotkey" | "islandOcrHotkey";
+type Field =
+  | "captureHotkey" | "aiHotkey" | "islandTuckHotkey" | "islandOcrHotkey"
+  | "shotHotkey" | "recHotkey" | "voiceHotkey" | "colourHotkey" | "micHotkey";
 
 const BIND: Record<Field, (accel: string) => Promise<boolean>> = {
   captureHotkey: bindCaptureHotkey,
   aiHotkey: (accel) => bindHotkey("ask", accel, () => void askIsland()),
   islandTuckHotkey: bindTuckHotkey,
   islandOcrHotkey: bindOcrHotkey,
+  shotHotkey: (accel) => bindActHotkey("shot", accel),
+  recHotkey: (accel) => bindActHotkey("record", accel),
+  voiceHotkey: (accel) => bindActHotkey("voice", accel),
+  colourHotkey: (accel) => bindActHotkey("colour", accel),
+  micHotkey: bindMicHotkey,
 };
 
 /** "CommandOrControl+Shift+N" as the keys on the keyboard. */

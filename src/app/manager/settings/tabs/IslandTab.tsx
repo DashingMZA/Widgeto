@@ -13,7 +13,7 @@ import {
 } from "@/app/manager/ui";
 import { PageIcon } from "@/app/manager/settings/PageIcon";
 import { useApp, DEFAULT_SETTINGS } from "@/app/manager/store";
-import type { IslandAlign, IslandIdle, IslandStyle, IslandTab as Tab, Settings } from "@/shared/types/settings";
+import type { IslandAlign, IslandEffect, IslandGlow, IslandIdle, IslandLookWhen, IslandStyle, IslandTab as Tab, Settings } from "@/shared/types/settings";
 import { ISLAND_TAB_ICON, IdleFace, IslandPreview } from "@/app/manager/preview/IslandPreview";
 import { IslandThumb } from "@/app/manager/preview/IslandThumb";
 import { digits, useT } from "@/app/manager/i18n";
@@ -22,6 +22,8 @@ const TABS = [
   { id: "media", label: "Music" },
   { id: "radio", label: "Radio" },
   { id: "focus", label: "Focus" },
+  { id: "capture", label: "Capture" },
+  { id: "mixer", label: "Mixer" },
   { id: "system", label: "System" },
   { id: "today", label: "Today" },
   { id: "ask", label: "Ask AI" },
@@ -35,11 +37,29 @@ const IDLE = [
   { value: "none", label: "Just the clock" },
 ] as const satisfies readonly { value: IslandIdle; label: string }[];
 
+const GLOW = [
+  { value: "off", label: "None" },
+  { value: "line", label: "Line" },
+  { value: "breathe", label: "Breathe" },
+  { value: "sweep", label: "Sweep" },
+  { value: "aurora", label: "Aurora" },
+] as const satisfies readonly { value: IslandGlow; label: string }[];
+
+const EFFECT = [
+  { value: "none", label: "None" },
+  { value: "snow", label: "Snow" },
+  { value: "rain", label: "Rain" },
+  { value: "ocean", label: "Ocean" },
+  { value: "embers", label: "Embers" },
+  { value: "fireflies", label: "Fireflies" },
+] as const satisfies readonly { value: IslandEffect; label: string }[];
+
 /** Every island setting, so "Reset island" can put just these back. */
 const ISLAND_KEYS = [
   "islandStyle", "islandMonitor", "islandAlign", "islandOffsetX", "islandTop", "islandScale",
   "islandRoundness", "islandOpacity", "islandEarSize", "islandOpenOn", "islandOpenDelay",
   "islandWheelVolume", "islandLyrics", "islandDefaultTab", "islandHiddenTabs", "islandIdle",
+  "islandGlow", "islandEffect", "islandLookWhen", "islandBlur",
 ] as const satisfies readonly (keyof Settings)[];
 
 /** The picker's value for "whichever display is the main one". */
@@ -87,7 +107,7 @@ export function IslandTab() {
     <Page
       icon={<PageIcon id="island" size={34} vivid />}
       title={t("Dynamic Island")}
-      blurb={t("A live strip at the top of your screen: music, focus timer, system, today and Ask AI.")}
+      blurb={t("A live strip at the top of your screen: music, focus timer, captures, sound, system, today and Ask AI.")}
       preview={<IslandPreview />}
     >
       <SettingGroup title={t("General")}>
@@ -185,6 +205,79 @@ export function IslandTab() {
             />
           </Slot>
         </SettingRow>
+        <SettingRow
+          title={t("Blur behind")}
+          hint={
+            s.lowMemory
+              ? t("Off while Low-memory mode is on.")
+              : s.islandOpacity < 1
+                ? t("Frosts the desktop showing through the island.")
+                : t("Frosts the desktop showing through the island. Lower the opacity to see it.")
+          }
+        >
+          <Toggle
+            checked={s.islandBlur}
+            onChange={(v) => update({ islandBlur: v })}
+            label={t("Blur behind")}
+          />
+        </SettingRow>
+        <SettingRow
+          stack
+          title={t("Edge glow")}
+          hint={t("A light along the bottom edge, in your accent colour.")}
+        >
+          <Choices<IslandGlow>
+            label={t("Edge glow")}
+            value={s.islandGlow}
+            onChange={(v) => update({ islandGlow: v })}
+            min={92}
+            options={GLOW.map((o) => ({
+              value: o.value,
+              label: t(o.label),
+              preview: <IslandThumb shape={s.islandStyle} scale={0.46} height={40} top={10} glow={o.value} />,
+            }))}
+          />
+        </SettingRow>
+        <SettingRow
+          stack
+          title={t("Scene")}
+          hint={t("A little scene along the bottom of the island. Works with any glow.")}
+        >
+          <Choices<IslandEffect>
+            label={t("Scene")}
+            value={s.islandEffect}
+            onChange={(v) => update({ islandEffect: v })}
+            min={110}
+            options={EFFECT.map((o) => ({
+              value: o.value,
+              label: t(o.label),
+              preview: <IslandThumb shape={s.islandStyle} scale={0.6} height={46} top={8} effect={o.value} />,
+            }))}
+          />
+        </SettingRow>
+        {(s.islandGlow !== "off" || s.islandEffect !== "none") && (
+          <SettingRow
+            title={t("Show them")}
+            hint={
+              s.islandLookWhen === "rest"
+                ? t("Only while the island is just showing the time.")
+                : s.islandLookWhen === "activities"
+                  ? t("At rest, and through music, timers, recordings, pop-outs and the volume.")
+                  : t("All the time, the open island included.")
+            }
+          >
+            <Segmented<IslandLookWhen>
+              label={t("Show them")}
+              value={s.islandLookWhen}
+              onChange={(v) => update({ islandLookWhen: v })}
+              options={[
+                { value: "rest", label: t("At rest") },
+                { value: "activities", label: t("Activities too") },
+                { value: "always", label: t("Always") },
+              ]}
+            />
+          </SettingRow>
+        )}
       </SettingGroup>
 
       <SettingGroup title={t("Position")}>

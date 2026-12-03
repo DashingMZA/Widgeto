@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { BatteryLow, BatteryMedium, Zap } from "lucide-react";
+import { BatteryLow, BatteryMedium, MicOff, Pause, Zap } from "lucide-react";
 import type { BatteryStats, Volume, Weather } from "@/shared/ipc/commands";
 import type { IslandIdle } from "@/shared/types/settings";
 import { clock, mmss } from "../lib/format";
@@ -11,6 +11,7 @@ import { CAMERA_TONE, MIC_TONE, VolumeGlyph, WeatherGlyph } from "./glyphs";
 import type { RadioRemote } from "../data/useIslandRadio";
 import { StationIcon } from "@/shared/radio/StationIcon";
 import { fmtDate } from "@/shared/i18n/format";
+import type { Recording } from "../data/useRecording";
 import { digits, useT } from "../i18n";
 
 /*
@@ -186,6 +187,27 @@ export function TimerCompact({ focus }: { focus: Focus }) {
   );
 }
 
+/** Something is being recorded: for how long, and that it is. */
+export function RecCompact({ rec, now }: { rec: Recording; now: number }) {
+  const t = useT();
+  const { status: s } = rec;
+  return (
+    <div dir="ltr" className="flex h-full items-center justify-between px-4">
+      <span className="flex items-center gap-2 text-[11.5px] font-semibold text-white/60">
+        {s.state === "paused" ? (
+          <Pause size={12} className="fill-current" />
+        ) : (
+          <i className={`island-rec-dot ${s.state === "recording" ? "is-live" : ""}`} />
+        )}
+        {s.state === "saving" ? t("Saving…") : s.what === "voice" ? t("Voice") : t("Screen")}
+      </span>
+      <span className="text-[13px] font-bold tabular-nums text-white">
+        {s.state === "countdown" ? digits(s.left) : mmss(Math.floor(rec.elapsed(now)))}
+      </span>
+    </div>
+  );
+}
+
 /** The detached second bubble, when music and a timer run at once. */
 export function TimerBubble({ focus }: { focus: Focus }) {
   return (
@@ -215,11 +237,13 @@ export function VolumeHud({ v }: { v: Volume | undefined }) {
   );
 }
 
-/** Green for the camera, orange for the mic — at the right end of the pill. */
-export function PrivacyDots({ camera, mic }: { camera: boolean; mic: boolean }) {
+/** Green for the camera, orange for the mic, a struck-out mic while it is muted — at the right end of the pill. */
+export function PrivacyDots({ camera, mic, off }: { camera: boolean; mic: boolean; off: boolean }) {
   const t = useT();
+  const says = [camera && t("Camera in use"), mic && t("Microphone in use"), off && t("Microphone muted")];
   return (
-    <span className="island-privacy" aria-label={[camera && t("Camera in use"), mic && t("Microphone in use")].filter(Boolean).join("، ")}>
+    <span className="island-privacy" aria-label={says.filter(Boolean).join("، ")}>
+      {off && <MicOff size={11} className="text-[#f87171]" />}
       {camera && <i className="island-privacy-dot" style={{ background: CAMERA_TONE, color: CAMERA_TONE }} />}
       {mic && <i className="island-privacy-dot" style={{ background: MIC_TONE, color: MIC_TONE }} />}
     </span>
