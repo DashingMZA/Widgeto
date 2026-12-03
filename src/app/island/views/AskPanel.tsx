@@ -45,7 +45,7 @@ export function AskPanel({ ask, ai, focusSignal, onFocusChange, onClose }: {
     setText("");
   };
 
-  const name = ai.provider === "claude" ? "Claude" : ai.model || AI_PROVIDERS[ai.provider].label;
+  const name = AI_PROVIDERS[ai.provider].name ?? (ai.model || AI_PROVIDERS[ai.provider].label);
 
   return (
     <div className="flex h-full flex-col gap-2.5">

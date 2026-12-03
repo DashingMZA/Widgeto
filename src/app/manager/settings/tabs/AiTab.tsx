@@ -1,17 +1,25 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, KeyRound, LoaderCircle, RefreshCw } from "lucide-react";
+import { Check, ExternalLink, FolderSearch, KeyRound, LoaderCircle, RefreshCw } from "lucide-react";
 import { Page, Segmented, SettingGroup, SettingRow, Toggle } from "@/app/manager/ui";
 import { PageIcon } from "@/app/manager/settings/PageIcon";
 import { ProviderIcon } from "@/app/manager/settings/ProviderIcon";
+import { openExternal } from "@/app/manager/lib/window";
 import { useApp } from "@/app/manager/store";
 import {
   AI_PROVIDERS,
+  aiTarget,
   askAi,
   clearKey,
+  cliLogin,
+  cliStatus,
   hasKey,
+  isCli,
   listModels,
   saveKey,
+  type AiApi,
+  type AiCli,
   type AiProvider,
+  type CliStatus,
 } from "@/shared/ai/client";
 import { isTauri } from "@/shared/lib/env";
 import { useT } from "@/app/manager/i18n";
@@ -26,7 +34,17 @@ const PROVIDER_HINT = {
   claude: "Anthropic's API, with your key from console.anthropic.com.",
   openai: "OpenAI, OpenRouter, Groq, Gemini — anything that speaks /chat/completions.",
   local: "Ollama (port 11434) or LM Studio (port 1234), running on this PC. Nothing leaves it.",
+  "claude-cli": "Claude Code on this PC, with the account you signed it in to. That account’s terms apply.",
+  "codex-cli": "OpenAI’s Codex on this PC, with the account you signed it in to. That account’s terms apply.",
 } as const satisfies Record<AiProvider, string>;
+
+/** Whose models, and the two ways of reaching them. */
+const CLI_OF = { claude: "claude-cli", openai: "codex-cli", local: null } as const satisfies Record<AiApi, AiCli | null>;
+
+const CLI_SETUP: Record<AiCli, string> = {
+  "claude-cli": "https://code.claude.com/docs/en/setup",
+  "codex-cli": "https://developers.openai.com/codex/cli",
+};
 
 const CLAUDE_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"];
 
@@ -36,6 +54,8 @@ export function AiTab() {
   const update = useApp((st) => st.update);
   const provider = s.aiProvider;
   const info = AI_PROVIDERS[provider];
+  const maker = info.mark;
+  const cli = CLI_OF[maker];
 
   return (
     <Page
@@ -54,10 +74,10 @@ export function AiTab() {
 
       <SettingGroup title={t("Model")}>
         <SettingRow stack title={t("Provider")} hint={t(PROVIDER_HINT[provider])}>
-          <Segmented<AiProvider>
+          <Segmented<AiApi>
             label={t("Provider")}
-            value={provider}
-            onChange={(v) => update({ aiProvider: v })}
+            value={maker}
+            onChange={(v) => v !== maker && update({ aiProvider: v })}
             options={[
               { value: "claude", label: <ProviderLabel provider="claude" text="Claude" /> },
               { value: "openai", label: <ProviderLabel provider="openai" text={t("OpenAI-compatible")} /> },
@@ -66,7 +86,25 @@ export function AiTab() {
           />
         </SettingRow>
 
-        {provider !== "claude" && <BaseUrlRow provider={provider} />}
+        {cli && (
+          <SettingRow
+            title={t("Connect through")}
+            hint={t("An API key is billed by use. The command-line app answers with the account you signed it in to.")}
+          >
+            <Segmented<"api" | "cli">
+              label={t("Connect through")}
+              value={isCli(provider) ? "cli" : "api"}
+              onChange={(v) => update({ aiProvider: v === "cli" ? cli : maker })}
+              options={[
+                { value: "api", label: t("API key") },
+                { value: "cli", label: t("Command-line app") },
+              ]}
+            />
+          </SettingRow>
+        )}
+
+        {isCli(provider) && <CliRows key={provider} provider={provider} />}
+        {(provider === "openai" || provider === "local") && <BaseUrlRow provider={provider} />}
         {info.key !== "none" && <KeyRow key={provider} provider={provider} />}
         <ModelRow key={`m-${provider}`} provider={provider} />
         <TestRow />
@@ -129,6 +167,137 @@ function BaseUrlRow({ provider }: { provider: "openai" | "local" }) {
         />
       </div>
     </SettingRow>
+  );
+}
+
+/* -------------------------------------------------------- command-line app */
+
+function CliRows({ provider }: { provider: AiCli }) {
+  const t = useT();
+  const paths = useApp((st) => st.settings.aiCliPaths);
+  const update = useApp((st) => st.update);
+  const chosen = paths?.[provider] ?? "";
+  const { label } = AI_PROVIDERS[provider];
+  const [status, setStatus] = useState<CliStatus | null>(null);
+  const [looking, setLooking] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  /** look again whenever this changes */
+  const [again, setAgain] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    setLooking(true);
+    const none: CliStatus = { path: null, version: null, signedIn: null };
+    void (isTauri() ? cliStatus(provider, chosen) : Promise.resolve(none))
+      .catch(() => none)
+      .then((s) => {
+        if (!alive) return;
+        setStatus(s);
+        setLooking(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [provider, chosen, again]);
+
+  // signing in happens in another window, so look again on the way back; each
+  // look starts the app twice, so only after Sign in was pressed
+  const [signing, setSigning] = useState(false);
+  useEffect(() => {
+    if (!signing) return;
+    const look = () => setAgain((n) => n + 1);
+    window.addEventListener("focus", look);
+    return () => window.removeEventListener("focus", look);
+  }, [signing]);
+  useEffect(() => {
+    if (status?.signedIn) setSigning(false);
+  }, [status]);
+
+  const browse = async () => {
+    try {
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const picked = await open({ filters: [{ name: t("Programs"), extensions: ["exe", "cmd", "bat"] }] });
+      if (typeof picked === "string") update({ aiCliPaths: { ...paths, [provider]: picked } });
+    } catch {
+      /* the file dialog is only available in the desktop app */
+    }
+  };
+
+  const signIn = async () => {
+    setError(null);
+    setSigning(true);
+    await cliLogin(provider, chosen).catch((e) => setError(String(e)));
+  };
+
+  const found = !!status?.path;
+  return (
+    <>
+      <SettingRow
+        stack
+        title={label}
+        hint={
+          found
+            ? [status.version, status.path].filter(Boolean).join(" · ")
+            : looking
+              ? t("Looking for it…")
+              : chosen
+                ? t("That program isn’t there, or isn’t {name}.", { name: label })
+                : t("Not found on this PC.")
+        }
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {found && (
+            <span className="flex items-center gap-1 text-[11.5px] text-ink-300">
+              <Check size={12} /> {t("found")}
+            </span>
+          )}
+          {!found && !looking && (
+            <button className="btn" onClick={() => void openExternal(CLI_SETUP[provider])}>
+              <ExternalLink size={13} /> {t("How to install it")}
+            </button>
+          )}
+          <button className="btn" onClick={() => void browse()}>
+            <FolderSearch size={13} /> {t("Choose the program…")}
+          </button>
+          {chosen && (
+            <button className="btn" onClick={() => update({ aiCliPaths: { ...paths, [provider]: "" } })}>
+              {t("Find it for me")}
+            </button>
+          )}
+          <button className="btn" disabled={looking} onClick={() => setAgain((n) => n + 1)}>
+            <RefreshCw size={13} className={looking ? "animate-spin" : undefined} /> {t("Look again")}
+          </button>
+        </div>
+      </SettingRow>
+      {found && (
+        <SettingRow
+          title={t("Sign-in")}
+          hint={
+            error ??
+            (status.signedIn === true
+              ? t("{name} says it is signed in. Widgeto never sees or keeps that sign-in.", { name: label })
+              : status.signedIn === false
+                ? t("{name} isn’t signed in yet. This opens its own sign-in.", { name: label })
+                : t("{name} didn’t say whether it is signed in.", { name: label }))
+          }
+        >
+          {status.signedIn === true ? (
+            <span className="flex items-center gap-1 text-[11.5px] text-ink-300">
+              <Check size={12} /> {t("signed in")}
+            </span>
+          ) : (
+            <button className="btn btn-primary" onClick={() => void signIn()}>
+              {t("Sign in")}
+            </button>
+          )}
+        </SettingRow>
+      )}
+      <div className="px-3.5 py-2.5 text-[11px] leading-[1.45] text-ink-500">
+        {provider === "codex-cli"
+          ? t("Codex runs in its read-only sandbox, in an empty folder. It has no switch to turn its tools off, so it could still read files on this PC while answering.")
+          : t("Claude Code runs with its tools off, in an empty folder, so it only chats. Nothing keeps running between questions.")}
+      </div>
+    </>
   );
 }
 
@@ -227,7 +396,10 @@ function ModelRow({ provider }: { provider: AiProvider }) {
   const update = useApp((st) => st.update);
   const saved = models[provider] ?? "";
   const [draft, setDraft] = useState(saved);
-  const [found, setFound] = useState<string[]>(provider === "claude" ? CLAUDE_MODELS : []);
+  const cli = isCli(provider);
+  const [found, setFound] = useState<string[]>(
+    provider === "claude" ? CLAUDE_MODELS : provider === "claude-cli" ? ["opus", "sonnet", "haiku"] : [],
+  );
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => setDraft(saved), [saved]);
@@ -243,7 +415,7 @@ function ModelRow({ provider }: { provider: AiProvider }) {
     setState("loading");
     setNote(null);
     try {
-      const ids = await listModels(provider, provider === "claude" ? null : base[provider]);
+      const ids = await listModels(provider, provider === "openai" || provider === "local" ? base[provider] : null);
       setFound(ids.length ? ids : found);
       setState("idle");
       setNote(ids.length ? t("{n} found", { n: ids.length }) : t("none found"));
@@ -264,6 +436,8 @@ function ModelRow({ provider }: { provider: AiProvider }) {
       ? t("If a request is declined, supported Claude models retry it on a fallback model automatically.")
       : provider === "local"
         ? t("Detect lists the models your server has pulled.")
+        : cli
+        ? t("Leave empty for whichever the app itself uses.")
         : t("The model id, e.g. gpt-5 or an OpenRouter id."));
 
   return (
@@ -275,7 +449,7 @@ function ModelRow({ provider }: { provider: AiProvider }) {
           list={`ai-models-${provider}`}
           value={draft}
           spellCheck={false}
-          placeholder={provider === "claude" ? "claude-opus-5-5" : t("model id")}
+          placeholder={provider === "claude" ? "claude-opus-5-5" : cli ? t("the app’s own choice") : t("model id")}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => commit(draft)}
           onKeyDown={(e) => e.key === "Enter" && commit(draft)}
@@ -285,10 +459,12 @@ function ModelRow({ provider }: { provider: AiProvider }) {
             <option key={m} value={m} />
           ))}
         </datalist>
-        <button className="btn gap-1.5" onClick={() => void detect()} disabled={state === "loading"}>
-          {state === "loading" ? <LoaderCircle size={13} className="animate-spin" /> : <RefreshCw size={13} />}
-          {t("Detect")}
-        </button>
+        {!cli && (
+          <button className="btn gap-1.5" onClick={() => void detect()} disabled={state === "loading"}>
+            {state === "loading" ? <LoaderCircle size={13} className="animate-spin" /> : <RefreshCw size={13} />}
+            {t("Detect")}
+          </button>
+        )}
       </div>
     </SettingRow>
   );
@@ -308,11 +484,7 @@ function TestRow() {
     let out = "";
     try {
       await askAi(
-        {
-          provider: s.aiProvider,
-          model: s.aiModels[s.aiProvider],
-          baseUrl: s.aiProvider === "claude" ? null : s.aiBaseUrls[s.aiProvider],
-        },
+        aiTarget(s),
         [{ role: "user", text: "Reply with one short, friendly sentence confirming you're connected." }],
         (e) => {
           if (e.kind === "delta") {

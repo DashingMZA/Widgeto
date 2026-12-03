@@ -7,6 +7,8 @@
 //!   that speaks its dialect: Ollama and LM Studio on this machine, Gemini's
 //!   OpenAI endpoint, OpenRouter, Groq and so on.
 //!
+//! A third way in is a command-line app the user is signed in to; `ai_cli`.
+//!
 //! API keys live in Windows Credential Manager and never reach the webview:
 //! the page names a provider, and the key is looked up here at request time.
 //! Text streams back to the page over a Tauri channel as it arrives.
@@ -35,7 +37,7 @@ const CLAUDE_FALLBACK_MODELS: &[&str] = &[
 ];
 
 /// The island is a small panel; ask for answers that fit it.
-const SYSTEM: &str = "You are the assistant inside Widgeto's Dynamic Island, a small panel at the top \
+pub(crate) const SYSTEM: &str = "You are the assistant inside Widgeto's Dynamic Island, a small panel at the top \
 of the user's Windows desktop. Answer briefly: lead with the answer, then at most a few short \
 sentences or a short list. Use plain text with light Markdown only (bold, inline code, - bullets); \
 no headings or tables. If the user asks for something long, give the essentials and say what you left out.";
@@ -59,6 +61,10 @@ pub enum Provider {
     Claude,
     Openai,
     Local,
+    #[serde(rename = "claude-cli")]
+    ClaudeCli,
+    #[serde(rename = "codex-cli")]
+    CodexCli,
 }
 
 impl Provider {
@@ -66,7 +72,7 @@ impl Provider {
         match self {
             Provider::Claude => Some("claude"),
             Provider::Openai => Some("openai"),
-            Provider::Local => None,
+            Provider::Local | Provider::ClaudeCli | Provider::CodexCli => None,
         }
     }
 }
@@ -74,8 +80,15 @@ impl Provider {
 #[derive(Deserialize, Serialize, Clone)]
 pub struct Turn {
     /// "user" | "assistant"
-    role: String,
-    text: String,
+    pub(crate) role: String,
+    pub(crate) text: String,
+}
+
+#[cfg(test)]
+impl Turn {
+    pub fn new(role: &str, text: &str) -> Self {
+        Self { role: role.into(), text: text.into() }
+    }
 }
 
 #[derive(Deserialize)]
@@ -85,6 +98,8 @@ pub struct AskRequest {
     provider: Provider,
     model: String,
     base_url: Option<String>,
+    /// the command-line app, when the user chose which one
+    cli_path: Option<String>,
     turns: Vec<Turn>,
 }
 
@@ -116,14 +131,18 @@ pub fn ai_cancel(id: u32) {
 /* ------------------------------------------------------------------- ask */
 
 #[tauri::command]
-pub async fn ai_ask(req: AskRequest, on_event: Channel<AiEvent>) -> Result<(), String> {
+pub async fn ai_ask(app: tauri::AppHandle, req: AskRequest, on_event: Channel<AiEvent>) -> Result<(), String> {
     let cancel = Arc::new(AtomicBool::new(false));
     if let Ok(mut r) = running().lock() {
         r.insert(req.id, cancel.clone());
     }
-    let out = ask(&req, &on_event, &cancel).await;
+    let id = req.id;
+    let out = match crate::ai_cli::Cli::of(req.provider) {
+        Some(cli) => ask_cli(app, cli, req, &on_event, cancel).await,
+        None => ask(&req, &on_event, &cancel).await,
+    };
     if let Ok(mut r) = running().lock() {
-        r.remove(&req.id);
+        r.remove(&id);
     }
     match out {
         Ok(stop) => {
@@ -136,19 +155,50 @@ pub async fn ai_ask(req: AskRequest, on_event: Channel<AiEvent>) -> Result<(), S
     Ok(())
 }
 
-struct Failure {
-    message: String,
+pub(crate) struct Failure {
+    pub message: String,
     /// true when the fix is in Settings (no key, bad key, no model)
-    setup: bool,
+    pub setup: bool,
 }
 
 impl Failure {
-    fn new(message: impl Into<String>) -> Self {
+    pub fn new(message: impl Into<String>) -> Self {
         Self { message: message.into(), setup: false }
     }
-    fn setup(message: impl Into<String>) -> Self {
+    pub fn setup(message: impl Into<String>) -> Self {
         Self { message: message.into(), setup: true }
     }
+}
+
+async fn ask_cli(
+    app: tauri::AppHandle,
+    cli: crate::ai_cli::Cli,
+    req: AskRequest,
+    ch: &Channel<AiEvent>,
+    cancel: Arc<AtomicBool>,
+) -> Result<Option<String>, Failure> {
+    use crate::ai_cli::Event;
+    use tauri::Manager;
+    let folder = app.path().app_cache_dir().map_err(|e| Failure::new(e.to_string()))?.join("ask");
+    let ch = ch.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut started = false;
+        let mut say = |e| {
+            let (model, text) = match e {
+                Event::Begun(m) => (m, None),
+                Event::Text(t) => (None, Some(t)),
+            };
+            if !std::mem::replace(&mut started, true) {
+                let _ = ch.send(AiEvent::Started { model: model.unwrap_or_default() });
+            }
+            if let Some(text) = text {
+                let _ = ch.send(AiEvent::Delta { text });
+            }
+        };
+        crate::ai_cli::ask(cli, req.cli_path.as_deref(), &req.model, &req.turns, &folder, &cancel, &mut say)
+    })
+    .await
+    .map_err(|e| Failure::new(e.to_string()))?
 }
 
 async fn ask(req: &AskRequest, ch: &Channel<AiEvent>, cancel: &AtomicBool) -> Result<Option<String>, Failure> {
@@ -199,6 +249,8 @@ async fn ask(req: &AskRequest, ch: &Channel<AiEvent>, cancel: &AtomicBool) -> Re
             }
             rb
         }
+        // asked on its own, above
+        Provider::ClaudeCli | Provider::CodexCli => return Ok(None),
     };
 
     let mut resp = request.send().await.map_err(|e| {
@@ -294,6 +346,7 @@ async fn ask(req: &AskRequest, ch: &Channel<AiEvent>, cancel: &AtomicBool) -> Re
                         stop = Some(s.to_string());
                     }
                 }
+                Provider::ClaudeCli | Provider::CodexCli => {}
             }
         }
     }
@@ -302,7 +355,7 @@ async fn ask(req: &AskRequest, ch: &Channel<AiEvent>, cancel: &AtomicBool) -> Re
 
 fn base_url(p: Provider, custom: Option<&str>) -> String {
     let fallback = match p {
-        Provider::Claude => CLAUDE_URL,
+        Provider::Claude | Provider::ClaudeCli | Provider::CodexCli => CLAUDE_URL,
         Provider::Openai => "https://api.openai.com/v1",
         Provider::Local => "http://localhost:11434/v1",
     };
@@ -314,7 +367,7 @@ fn base_url(p: Provider, custom: Option<&str>) -> String {
         .to_string()
 }
 
-fn short(s: &str) -> String {
+pub(crate) fn short(s: &str) -> String {
     let s = s.trim();
     if s.chars().count() > 160 {
         format!("{}…", s.chars().take(160).collect::<String>())
@@ -343,6 +396,9 @@ pub async fn ai_models(provider: Provider, base_url: Option<String>) -> Result<V
             }
             rb
         }
+        // the names Claude Code takes for its newest models; Codex lists none
+        Provider::ClaudeCli => return Ok(["opus", "sonnet", "haiku"].map(String::from).to_vec()),
+        Provider::CodexCli => return Ok(Vec::new()),
     };
     let resp = rb
         .timeout(Duration::from_secs(8))
