@@ -4,6 +4,7 @@ import { ArrowRight, Download, Hand, MousePointer2 } from "lucide-react";
 import { DesktopMock } from "../components/DesktopMock";
 import { GithubMark } from "../components/GithubMark";
 import { RELEASES, REPO } from "../lib/links";
+import { scrollToId } from "../lib/scroll";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -23,16 +24,18 @@ export function Hero() {
 
       <div className="relative mx-auto max-w-6xl px-5 text-center">
         <motion.a
-          href={REPO}
-          target="_blank"
-          rel="noreferrer"
+          href="#tools"
+          onClick={(e) => {
+            e.preventDefault();
+            scrollToId("tools");
+          }}
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, ease }}
           className="eyebrow group hover:bg-white/8"
         >
           <span className="rounded-full bg-[#7c5cff]/25 px-2 py-0.5 text-[11px] text-[#c9bcff]">New</span>
-          Ask AI, right from the island
+          Screenshots, recording, colours and a mixer
           <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
         </motion.a>
 
@@ -54,7 +57,7 @@ export function Hero() {
           className="mx-auto mt-6 max-w-2xl text-[17px] leading-relaxed text-ink-300 sm:mt-7 sm:text-[20px]"
         >
           Real widgets that live <em className="text-ink-100 not-italic">on</em> your desktop, not inside an app
-          window. Twelve of them, a little pet, and a Dynamic Island that grows into whatever is going on.
+          window. A Dynamic Island that grows into whatever is going on. And the everyday tools, one shortcut away.
         </motion.p>
 
         <motion.div

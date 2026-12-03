@@ -6,9 +6,9 @@ const STACK = ["Tauri", "Rust", "React", "TypeScript", "Tailwind CSS", "WebView2
 
 const FACTS = [
   { icon: AppWindow, title: "One window per widget", text: "Frameless, transparent, skip-taskbar, always on the desktop. The manager only places, sizes, docks, shows and hides them." },
-  { icon: Cpu, title: "A native core", text: "System stats, media, audio, the island's watcher and AI requests all run in Rust. There's no separate service to start." },
-  { icon: Feather, title: "Built to stay light", text: "Widget windows load only what they need — no animation library, no UI kit, no store. A build-time guard keeps it that way." },
-  { icon: ShieldCheck, title: "Private by default", text: "No telemetry, no account. Notes, tasks and calendar stay on your machine; the only check-in is an optional update check." },
+  { icon: Cpu, title: "A native core", text: "System stats, media, audio, recording, the mixer, the island's watcher and AI requests all run in Rust. There's no separate service to start." },
+  { icon: Feather, title: "Built to stay light", text: "Widget windows load only what they need, and a build-time guard keeps it that way. The mixer and System info only look while they are open." },
+  { icon: ShieldCheck, title: "Private by default", text: "No telemetry, no account. Notes, captures and colours stay on your machine; the only check-in is an optional update check." },
 ];
 
 function Bar({ label, mb, max, color, delay }: { label: string; mb: number; max: number; color: string; delay: number }) {

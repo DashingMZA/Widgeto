@@ -10,9 +10,10 @@ import { scrollToId } from "../lib/scroll";
 const LINKS = [
   { id: "widgets", label: "Widgets" },
   { id: "island", label: "Dynamic Island" },
+  { id: "tools", label: "Tools" },
+  { id: "ai", label: "Ask AI" },
   { id: "arrange", label: "Layout" },
-  { id: "features", label: "Features" },
-  { id: "inside", label: "Under the hood" },
+  { id: "features", label: "More" },
 ];
 
 export function Nav() {

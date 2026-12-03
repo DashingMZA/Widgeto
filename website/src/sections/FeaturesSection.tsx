@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { Live, useInterval } from "../lib/live";
 import { AnimatePresence, motion } from "motion/react";
-import { Bot, Check, Command, Compass, Keyboard, KeyRound, Languages, LayoutDashboard, MicVocal, Moon, PanelTop, RefreshCw, ScanText, Sparkles, StickyNote, Sun, Users } from "lucide-react";
+import { Check, Command, Compass, Keyboard, Languages, LayoutDashboard, MicVocal, Moon, NotebookPen, PanelTop, RefreshCw, ScanText, Sparkles, StickyNote, Sun, Users } from "lucide-react";
 import clsx from "clsx";
 import { Reveal, SectionHead } from "../components/Reveal";
 import { LogoMark } from "../components/Logo";
+import { Kbd } from "../components/Kbd";
 import { Tile } from "../widgets/ui";
 import { CalendarWidget } from "../widgets/time";
 import { SystemWidget } from "../widgets/data";
@@ -33,48 +34,7 @@ function Card({ className, icon, title, text, children, delay = 0 }: {
   );
 }
 
-function Kbd({ children }: { children: ReactNode }) {
-  return (
-    <kbd className="inline-flex h-8 min-w-8 items-center justify-center rounded-lg bg-white/[0.07] px-2.5 font-sans text-[13px] font-semibold text-ink-100 shadow-[inset_0_-2px_0_rgba(0,0,0,0.4),inset_0_0_0_1px_rgba(255,255,255,0.1)]">
-      {children}
-    </kbd>
-  );
-}
-
-/* ---------------------------------------------------------------- ask ai -- */
-
-const ANSWER =
-  "Mitochondria turn the food you eat into ATP — the small, rechargeable battery every cell spends to move, build and think.";
-
-function AskDemo() {
-  const [n, setN] = useState(0);
-  useInterval(() => setN((x) => (x >= ANSWER.length + 40 ? 0 : x + 1)), 38);
-  const shown = ANSWER.slice(0, Math.min(n, ANSWER.length));
-  return (
-    <div className="island-shape w-full rounded-[32px] p-4">
-      <div className="flex items-center gap-2 text-[12px] text-white/50">
-        <Sparkles size={13} className="text-[#c9bcff]" /> Ask
-        <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[11px]">Ctrl + Shift + Space</span>
-      </div>
-      <div className="mt-3 ml-auto w-max max-w-[85%] rounded-2xl rounded-br-md bg-[#7c5cff] px-3.5 py-2 text-[13.5px]">
-        What do mitochondria do? One line.
-      </div>
-      <div className="mt-2.5 max-w-[92%] rounded-2xl rounded-bl-md bg-white/[0.07] px-3.5 py-2.5 text-[13.5px] leading-relaxed text-white/90">
-        {shown}
-        {n < ANSWER.length && <span className="ml-0.5 inline-block h-3.5 w-[2px] translate-y-0.5 animate-pulse bg-white" />}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {["Summarise", "Fix grammar", "Translate", "Explain"].map((q) => (
-          <span key={q} className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[11.5px] text-white/65 ring-1 ring-white/10">
-            {q}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* --------------------------------------------------------------- capture -- */
+/* ----------------------------------------------------------- quick notes -- */
 
 function CaptureDemo() {
   const [saved, setSaved] = useState(false);
@@ -222,8 +182,8 @@ function TrayDemo() {
   return (
     <div className="w-full">
       <div className="ml-auto w-56 rounded-xl bg-[#1c1d21]/95 p-1.5 text-[13px] shadow-2xl ring-1 ring-white/10">
-        {["Open Widgeto", "Show all widgets", "Hide all widgets", "Tuck the island", "Quit"].map((t, i) => (
-          <div key={t} className={clsx("rounded-md px-3 py-1.5", i === 0 ? "bg-white/[0.07] font-semibold" : "text-ink-200", i === 4 && "mt-1 border-t border-white/10 pt-2")}>
+        {["Open Widgeto", "Show all widgets", "Hide all widgets", "Tuck the island", "Stop recording", "Quit"].map((t, i) => (
+          <div key={t} className={clsx("rounded-md px-3 py-1.5", i === 0 ? "bg-white/[0.07] font-semibold" : "text-ink-200", i === 4 && "text-[#fca5a5]", i === 5 && "mt-1 border-t border-white/10 pt-2")}>
             {t}
           </div>
         ))}
@@ -384,7 +344,7 @@ function LyricsDemo() {
 
 /* ---------------------------------------------------------------- manager -- */
 
-const PAGES = ["Desktop", "Dynamic Island", "Appearance", "Layout", "AI", "Shortcuts", "General"];
+const PAGES = ["Desktop", "Dynamic Island", "Capture", "System info", "Appearance", "AI", "Shortcuts"];
 const ON_MAP = [
   { x: 4, y: 8, c: "#f5f4f2" },
   { x: 17, y: 8, c: "#2a2b30" },
@@ -439,9 +399,9 @@ function ManagerDemo() {
 /* -------------------------------------------------------------- shortcuts -- */
 
 const COMBOS = [
+  { what: "Take a screenshot", keys: ["Ctrl", "Alt", "S"] },
   { what: "Copy text off the screen", keys: ["Ctrl", "Alt", "T"] },
-  { what: "Tuck the island", keys: ["Ctrl", "Alt", "H"] },
-  { what: "Quick capture", keys: ["Ctrl", "Shift", "N"] },
+  { what: "Quick note", keys: ["Ctrl", "Shift", "N"] },
 ];
 
 function ShortcutsDemo() {
@@ -474,35 +434,24 @@ export function FeaturesSection() {
             </>
           }
         >
-          A manager that gets out of the way, and the details that make widgets worth keeping on screen.
+          A manager that gets out of the way, and the details that make Widgeto worth keeping on screen.
         </SectionHead>
 
         <div className="mt-16 grid gap-4 md:grid-cols-6">
-          <Card
-            className="md:col-span-4"
-            icon={<Bot size={18} />}
-            title="Ask AI, from the island"
-            text={
-              <>
-                An Ask tab that streams answers from Claude, any OpenAI-compatible API, or a local model through Ollama or
-                LM Studio, with highlighted code and a chat you can drag bigger. Requests run in the native core; API keys
-                live in Windows Credential Manager and never reach a web view.
-              </>
-            }
-          >
-            <AskDemo />
-          </Card>
-          <Card className="md:col-span-2" icon={<KeyRound size={18} />} title="Capture from anywhere" text="A global hotkey opens a quick bar. Type, hit Enter, and the note lands in your Notes widget; Ctrl+Enter makes it a task instead. Nothing is lost if the widget isn't on screen." delay={0.05}>
-            <CaptureDemo />
-          </Card>
-          <Card className="md:col-span-3" icon={<ScanText size={18} />} title="Copy text off the screen" text="Press a shortcut and drag a box over any text: a picture, a video, a window that won't let you select. It is read on your PC by Windows itself, and lands on the clipboard.">
+          <Card className="md:col-span-4" icon={<ScanText size={18} />} title="Copy text off the screen" text="Press a shortcut and drag a box over any text: a picture, a video, a window that won't let you select. It is read on your PC by Windows itself, and lands on the clipboard.">
             <CopyTextDemo />
           </Card>
-          <Card className="md:col-span-3" icon={<MicVocal size={18} />} title="Lyrics that follow the song" text="Line by line in the island's pill, in full when you open it, and inside the Now Playing widget. Click a line in the island to jump there." delay={0.05}>
+          <Card className="md:col-span-2" icon={<NotebookPen size={18} />} title="Quick notes from anywhere" text="A global hotkey opens a quick bar. Type, hit Enter, and the note lands in your Notes widget; Ctrl+Enter makes it a task." delay={0.05}>
+            <CaptureDemo />
+          </Card>
+          <Card className="md:col-span-2" icon={<MicVocal size={18} />} title="Lyrics that follow the song" text="Line by line in the island, in full when you open it, and in the Now Playing widget. Click a line to jump there.">
             <LyricsDemo />
           </Card>
-          <Card className="md:col-span-4" icon={<LayoutDashboard size={18} />} title="A manager that shows your desktop" text="Every monitor drawn to scale with your widgets where they really are. Click one for its own page, and see the island, the tiles and the layouts change as you choose them.">
+          <Card className="md:col-span-4" icon={<LayoutDashboard size={18} />} title="A manager that shows your desktop" text="Every monitor drawn to scale with your widgets where they really are. Click one for its own page, and see the island, the tiles and the layouts change as you choose them." delay={0.05}>
             <ManagerDemo />
+          </Card>
+          <Card className="md:col-span-4" icon={<Sparkles size={18} />} title="Make every tile yours" text="One accent colour tints every widget, or give a tile its own. Turn the opacity down for real frosted glass that blurs whatever sits behind it, and pick the ground, size and refresh rate — plus settings of its own for each kind.">
+            <AppearanceDemo />
           </Card>
           <Card className="md:col-span-2" icon={<Keyboard size={18} />} title="Shortcuts you press to set" text="Click one, press the keys, done. If another app already owns the combination, Widgeto tells you." delay={0.05}>
             <ShortcutsDemo />
@@ -510,13 +459,10 @@ export function FeaturesSection() {
           <Card className="md:col-span-2" icon={<Users size={18} />} title="Profiles" text="Save the desktop as Work, Focus or Gaming, and switch the whole set in one click.">
             <ProfilesDemo />
           </Card>
-          <Card className="md:col-span-4" icon={<Sparkles size={18} />} title="Make every tile yours" text="One accent colour tints every widget, or give a tile its own. Turn the opacity down for real frosted glass that blurs whatever sits behind it, and pick the ground, size and refresh rate — plus settings of its own for each kind." delay={0.05}>
-            <AppearanceDemo />
-          </Card>
-          <Card className="md:col-span-3" icon={<PanelTop size={18} />} title="Lives in the tray" text="Close the manager and it parks in the tray. The widgets stay on the desktop, it can start with Windows, and opening it again never starts a second copy.">
+          <Card className="md:col-span-2" icon={<PanelTop size={18} />} title="Lives in the tray" text="Close the manager and it parks in the tray, with the widgets still on the desktop. Stop a recording from there too." delay={0.05}>
             <TrayDemo />
           </Card>
-          <Card className="md:col-span-3" icon={<RefreshCw size={18} />} title="Signed auto-updates" text="Checks GitHub Releases at launch and every few hours, with no telemetry. When a version is ready, the island tells you — even with Widgeto tucked in the tray." delay={0.05}>
+          <Card className="md:col-span-2" icon={<RefreshCw size={18} />} title="Signed auto-updates" text="Checks GitHub Releases at launch and every few hours, with no telemetry. The island tells you when a version is ready." delay={0.1}>
             <UpdateDemo />
           </Card>
           <Card className="md:col-span-3" icon={<Languages size={18} />} title="English and Persian" text="Every window speaks Persian too, right to left, in the Vazirmatn font, with Jalali dates and Persian digits. By default it follows your Windows display language.">

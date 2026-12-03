@@ -8,6 +8,8 @@ import { WidgetsSection } from "./sections/WidgetsSection";
 import { IslandSection } from "./sections/IslandSection";
 import { ArrangeSection } from "./sections/ArrangeSection";
 import { FeaturesSection } from "./sections/FeaturesSection";
+import { ToolsSection } from "./sections/ToolsSection";
+import { AskSection } from "./sections/AskSection";
 import { InsideSection } from "./sections/InsideSection";
 import { DownloadSection } from "./sections/DownloadSection";
 import { setLenis } from "./lib/scroll";
@@ -48,6 +50,8 @@ export default function App() {
         <Live>
           <IslandSection />
         </Live>
+        <ToolsSection />
+        <AskSection />
         <Live>
           <ArrangeSection />
         </Live>

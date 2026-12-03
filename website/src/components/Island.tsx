@@ -3,13 +3,17 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowBigUp,
   Calendar,
+  Camera,
   Check,
+  Circle,
   ClipboardCheck,
   CloudSun,
   Cpu,
   Gauge,
   Mic,
+  MicOff,
   Music2,
+  Pipette,
   Pause,
   Play,
   Radio,
@@ -17,6 +21,7 @@ import {
   ScanText,
   Shuffle,
   SkipBack,
+  SlidersHorizontal,
   SkipForward,
   StickyNote,
   Timer,
@@ -34,9 +39,11 @@ import { Cover, Equalizer } from "../widgets/ui";
 
 /* ------------------------------------------------------------- the model -- */
 
-type Base = "idle" | "media" | "timer";
-export type ToastKind = "track" | "radio" | "copy" | "text" | "charging" | "focus" | "note" | "mic" | "camera" | "caps";
-type Tab = "music" | "radio" | "focus" | "system" | "today";
+type Base = "idle" | "media" | "timer" | "rec";
+export type ToastKind =
+  | "track" | "radio" | "copy" | "text" | "charging" | "focus" | "note" | "mic" | "camera" | "caps"
+  | "shot" | "colour" | "muted" | "saved";
+type Tab = "music" | "radio" | "focus" | "capture" | "mixer" | "system" | "today";
 
 /** The app's own shape table, in px. */
 const SHAPES = {
@@ -44,6 +51,7 @@ const SHAPES = {
   media: { w: 236, h: 34, r: 17 },
   lyrics: { w: 340, h: 34, r: 17 },
   timer: { w: 216, h: 34, r: 17 },
+  rec: { w: 204, h: 34, r: 17 },
   volume: { w: 264, h: 38, r: 19 },
   toast: { w: 372, h: 70, r: 34 },
   expanded: { w: 468, h: 204, r: 40 },
@@ -72,6 +80,10 @@ export interface IslandState {
   focusRunning: boolean;
   mic: boolean;
   camera: boolean;
+  /** every microphone muted, from the island or Ctrl+Alt+M */
+  micOff: boolean;
+  /** seconds into the screen recording, while base is "rec" */
+  recFor: number;
 }
 
 export function useIsland(initial: Partial<IslandState> = {}) {
@@ -88,6 +100,8 @@ export function useIsland(initial: Partial<IslandState> = {}) {
     focusRunning: true,
     mic: false,
     camera: false,
+    micOff: false,
+    recFor: 0,
     ...initial,
   });
   const toastT = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -103,7 +117,8 @@ export function useIsland(initial: Partial<IslandState> = {}) {
       volume: null,
       mic: kind === "mic" ? true : x.mic,
       camera: kind === "camera" ? true : x.camera,
-      base: kind === "track" ? "media" : x.base,
+      micOff: kind === "muted" ? true : x.micOff,
+      base: kind === "track" ? "media" : kind === "saved" && x.base === "rec" ? "idle" : x.base,
       playing: kind === "track" ? true : x.playing,
     }));
     toastT.current = setTimeout(() => setS((x) => ({ ...x, toast: null })), 3200);
@@ -124,6 +139,9 @@ export function useIsland(initial: Partial<IslandState> = {}) {
     s.focusRunning ? 1000 : null,
   );
 
+  // a recording's clock
+  useInterval(() => setS((x) => ({ ...x, recFor: x.recFor + 1 })), s.base === "rec" ? 1000 : null);
+
   useEffect(() => () => {
     clearTimeout(toastT.current);
     clearTimeout(volT.current);
@@ -142,7 +160,7 @@ export function Island({ api, interactive = true }: { api: IslandApi; interactiv
   useInterval(() => setAt((n) => (n + 1) % LINES.length), s.playing ? 3600 : null);
   const resting = s.base === "media" && s.playing && LINES[at] ? "lyrics" : s.base;
   const mode = s.expanded ? "expanded" : s.toast ? "toast" : s.volume !== null ? "volume" : resting;
-  const dots = (s.mic ? 1 : 0) + (s.camera ? 1 : 0);
+  const dots = (s.mic ? 1 : 0) + (s.camera ? 1 : 0) + (s.micOff ? 1 : 0);
   const base = SHAPES[mode];
   const shape = { ...base, w: base.w + (mode === "expanded" || mode === "toast" ? 0 : dots * DOT) };
 
@@ -222,6 +240,7 @@ export function Island({ api, interactive = true }: { api: IslandApi; interactiv
           {mode === "media" && <MediaView s={s} />}
           {mode === "lyrics" && <LyricsView s={s} at={at} />}
           {mode === "timer" && <TimerView s={s} />}
+          {mode === "rec" && <RecView s={s} />}
           {mode === "volume" && <VolumeView s={s} />}
           {mode === "toast" && s.toast && <ToastView kind={s.toast} s={s} />}
           {mode === "expanded" && <ExpandedView api={api} />}
@@ -238,6 +257,7 @@ function Dots({ s }: { s: IslandState }) {
     <>
       {s.camera && <span className="size-[7px] shrink-0 rounded-full bg-[#4ade80] shadow-[0_0_8px_#4ade80]" />}
       {s.mic && <span className="size-[7px] shrink-0 rounded-full bg-[#fb923c] shadow-[0_0_8px_#fb923c]" />}
+      {s.micOff && <MicOff size={12} className="shrink-0 text-[#f87171]" aria-label="Microphones muted" />}
     </>
   );
 }
@@ -331,6 +351,31 @@ function TimerView({ s }: { s: IslandState }) {
   );
 }
 
+/** A screen recording: the red dot, the time, and how loud it is. */
+function RecView({ s }: { s: IslandState }) {
+  const level = useDrift(0.5, 0.25, 0.15, 1, 180);
+  return (
+    <div className="flex h-full items-center justify-between gap-2 pr-4 pl-3.5">
+      <span className="flex items-center gap-2">
+        <span className="size-2.5 animate-pulse rounded-full bg-[#ef4444] shadow-[0_0_10px_#ef4444]" />
+        <span className="text-[13px] font-semibold tabular-nums">{mmss(s.recFor)}</span>
+      </span>
+      <span className="flex items-center gap-2">
+        <Dots s={s} />
+        <span className="flex h-3 items-end gap-[2px]">
+          {[0.6, 1, 0.75, 0.45].map((k, i) => (
+            <span
+              key={i}
+              className="w-[3px] rounded-full bg-white/80 transition-[height] duration-150"
+              style={{ height: `${Math.max(20, Math.min(100, level * k * 100))}%` }}
+            />
+          ))}
+        </span>
+      </span>
+    </div>
+  );
+}
+
 function VolumeView({ s }: { s: IslandState }) {
   const v = s.volume ?? s.level;
   const Icon = v === 0 ? VolumeX : v < 50 ? Volume1 : Volume2;
@@ -401,7 +446,45 @@ const TOASTS: Record<ToastKind, { icon: ReactNode; title: string; sub: string; t
     sub: "Typing in capitals",
     trailing: <span className="rounded-md bg-white/12 px-1.5 py-0.5 text-[11px] font-bold">ON</span>,
   },
+  shot: {
+    icon: <ShotThumb />,
+    title: "Screenshot copied and saved",
+    sub: "Edit · Open folder · Copy text",
+    trailing: <span className="rounded-full bg-white/12 px-2.5 py-1 text-[11.5px] font-semibold">Edit</span>,
+  },
+  colour: {
+    icon: <span className="size-11 shrink-0 rounded-full ring-2 ring-white/20" style={{ background: "#7c5cff" }} />,
+    title: "#7C5CFF",
+    sub: "Colour copied",
+    trailing: <Pipette size={17} className="text-white/70" />,
+  },
+  muted: {
+    icon: <Bubble bg="rgba(248,113,113,0.16)"><MicOff size={19} className="text-[#f87171]" /></Bubble>,
+    title: "Microphones muted",
+    sub: "For every app · Ctrl+Alt+M",
+    trailing: <span className="rounded-md bg-[#f87171]/20 px-1.5 py-0.5 text-[11px] font-bold text-[#fca5a5]">OFF</span>,
+  },
+  saved: {
+    icon: <Bubble bg="rgba(239,68,68,0.16)"><Video size={19} className="text-[#f87171]" /></Bubble>,
+    title: "Recording saved",
+    sub: "Videos\\Widgeto · MP4",
+    trailing: <span className="rounded-full bg-white/12 px-2.5 py-1 text-[11.5px] font-semibold">Open</span>,
+  },
 };
+
+/** A tiny screenshot: a window with a chart in it. */
+function ShotThumb() {
+  return (
+    <span className="relative h-11 w-14 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-[#3b2d8f] to-[#1e293b] ring-1 ring-white/20">
+      <span className="absolute inset-x-1.5 top-1.5 h-1 rounded-full bg-white/40" />
+      <span className="absolute bottom-1.5 left-1.5 flex h-5 items-end gap-[3px]">
+        {[40, 70, 55, 90, 65].map((h, i) => (
+          <span key={i} className="w-[5px] rounded-sm bg-[#ff8fe6]" style={{ height: `${h}%` }} />
+        ))}
+      </span>
+    </span>
+  );
+}
 
 function Bubble({ bg, children }: { bg: string; children: ReactNode }) {
   return (
@@ -431,6 +514,8 @@ const TABS: { id: Tab; icon: typeof Music2; label: string }[] = [
   { id: "music", icon: Music2, label: "Now playing" },
   { id: "radio", icon: Radio, label: "Radio" },
   { id: "focus", icon: Timer, label: "Focus" },
+  { id: "capture", icon: Camera, label: "Capture" },
+  { id: "mixer", icon: SlidersHorizontal, label: "Mixer" },
   { id: "system", icon: Gauge, label: "System" },
   { id: "today", icon: Calendar, label: "Today" },
 ];
@@ -475,6 +560,8 @@ function ExpandedView({ api }: { api: IslandApi }) {
             {s.tab === "music" && <MusicTab api={api} />}
             {s.tab === "radio" && <RadioTab />}
             {s.tab === "focus" && <FocusTab api={api} />}
+            {s.tab === "capture" && <CaptureTab api={api} />}
+            {s.tab === "mixer" && <MixerTab />}
             {s.tab === "system" && <SystemTab />}
             {s.tab === "today" && <TodayTab />}
           </motion.div>
@@ -686,6 +773,104 @@ function Meter({ icon, label, value, text, color }: { icon: ReactNode; label: st
       <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-white/10">
         <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${value}%`, background: color }} />
       </div>
+    </div>
+  );
+}
+
+function CaptureTab({ api }: { api: IslandApi }) {
+  const { s, set, toast } = api;
+  const recording = s.base === "rec";
+  const ACTS = [
+    { icon: Camera, label: "Screenshot", on: () => toast("shot") },
+    {
+      icon: recording ? Circle : Video,
+      label: recording ? "Stop" : "Record",
+      on: () => (recording ? toast("saved") : set({ base: "rec", recFor: 0 })),
+      hot: recording,
+    },
+    { icon: Mic, label: "Voice", on: () => toast("saved") },
+    { icon: Pipette, label: "Colour", on: () => toast("colour") },
+  ];
+  return (
+    <div className="flex h-full flex-col gap-2.5">
+      <div className="grid flex-1 grid-cols-4 gap-2">
+        {ACTS.map(({ icon: Icon, label, on, hot }) => (
+          <button
+            key={label}
+            onClick={on}
+            className={clsx(
+              "flex flex-col items-center justify-center gap-1.5 rounded-2xl text-[11.5px] font-semibold transition-colors active:scale-95",
+              hot ? "bg-[#ef4444]/20 text-[#fca5a5]" : "bg-white/[0.07] text-white/85 hover:bg-white/[0.12]",
+            )}
+          >
+            <Icon size={17} className={hot ? "fill-current" : ""} />
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-[11px] font-medium text-white/45">Recent</span>
+        {[262, 200, 320].map((h) => (
+          <span
+            key={h}
+            className="h-6 w-9 rounded-md ring-1 ring-white/15"
+            style={{ background: `linear-gradient(135deg, hsl(${h} 55% 45%), hsl(${(h + 50) % 360} 50% 25%))` }}
+          />
+        ))}
+        <button
+          onClick={() => set({ micOff: !s.micOff })}
+          className={clsx(
+            "ml-auto flex h-7 items-center gap-1.5 rounded-full px-3 text-[11.5px] font-semibold transition-colors",
+            s.micOff ? "bg-[#f87171]/20 text-[#fca5a5]" : "bg-white/[0.07] text-white/80",
+          )}
+        >
+          {s.micOff ? <MicOff size={13} /> : <Mic size={13} />}
+          {s.micOff ? "Mic muted" : "Mute mic"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const MIX = [
+  { name: "Music", hue: 262, level: 72 },
+  { name: "Browser", hue: 210, level: 48 },
+  { name: "Game", hue: 145, level: 85 },
+  { name: "System sounds", hue: 30, level: 30 },
+];
+
+function MixerTab() {
+  const [levels, setLevels] = useState(() => MIX.map((m) => m.level));
+  const peak = useDrift(0.55, 0.3, 0.1, 1, 160);
+  return (
+    <div className="flex h-full flex-col justify-between">
+      {MIX.map((m, i) => (
+        <div key={m.name} className="flex items-center gap-2.5">
+          <span
+            className="grid size-6 shrink-0 place-items-center rounded-md text-[11px] font-bold"
+            style={{ background: `hsl(${m.hue} 60% 45%)` }}
+          >
+            {m.name[0]}
+          </span>
+          <span className="w-24 truncate text-[12px] font-medium text-white/85">{m.name}</span>
+          <div className="relative flex-1">
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={levels[i]}
+              onChange={(e) => setLevels((l) => l.map((v, j) => (j === i ? +e.target.value : v)))}
+              className="h-1 w-full cursor-pointer accent-white"
+              aria-label={`${m.name} volume`}
+            />
+            <span
+              className="pointer-events-none absolute -bottom-1 left-0 h-[2px] rounded-full bg-[#4ade80]/80 transition-[width] duration-150"
+              style={{ width: `${levels[i] * Math.min(1, peak * (0.6 + i * 0.15))}%` }}
+            />
+          </div>
+          <span className="w-7 text-right text-[11px] font-semibold tabular-nums text-white/60">{levels[i]}</span>
+        </div>
+      ))}
     </div>
   );
 }
