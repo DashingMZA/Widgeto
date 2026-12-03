@@ -53,7 +53,7 @@ fn shell_thread() -> &'static Mutex<std::sync::mpsc::Sender<Job>> {
 
 /// Runs `f` on the shell thread and waits for it, without holding up the
 /// async runtime while it does.
-async fn on_shell<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+pub(crate) async fn on_shell<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let (tx, rx) = std::sync::mpsc::channel();
         shell_thread()

@@ -24,10 +24,11 @@ import path from "node:path";
 const SRC = "src";
 
 const FOLDER_RULES = [
-  { from: "src/app/widget", deny: ["src/app/manager", "src/app/capture", "src/app/island"] },
-  { from: "src/app/capture", deny: ["src/app/manager", "src/app/widget", "src/app/island"] },
-  { from: "src/app/manager", deny: ["src/app/widget", "src/app/capture", "src/app/island"] },
-  { from: "src/app/island", deny: ["src/app/manager", "src/app/widget", "src/app/capture"] },
+  { from: "src/app/widget", deny: ["src/app/manager", "src/app/capture", "src/app/island", "src/app/editor"] },
+  { from: "src/app/capture", deny: ["src/app/manager", "src/app/widget", "src/app/island", "src/app/editor"] },
+  { from: "src/app/manager", deny: ["src/app/widget", "src/app/capture", "src/app/island", "src/app/editor"] },
+  { from: "src/app/island", deny: ["src/app/manager", "src/app/widget", "src/app/capture", "src/app/editor"] },
+  { from: "src/app/editor", deny: ["src/app/manager", "src/app/widget", "src/app/capture", "src/app/island"] },
   { from: "src/shared", deny: ["src/app"] },
 ];
 
@@ -42,6 +43,7 @@ const ROOTS = [
   { root: "src/app/widget/main.tsx", banned: [...HEAVY, "@tanstack/react-query"] },
   { root: "src/app/capture/main.tsx", banned: [...HEAVY, "@tanstack/react-query"] },
   { root: "src/app/island/main.tsx", banned: [...HEAVY, "@tanstack/react-query"] },
+  { root: "src/app/editor/main.tsx", banned: [...HEAVY, "@tanstack/react-query"] },
 ];
 
 /**
@@ -57,6 +59,7 @@ const ENTRY_CSS = [
   "src/app/widget/widget.css",
   "src/app/capture/capture.css",
   "src/app/island/island.css",
+  "src/app/editor/editor.css",
 ];
 
 const STATIC_IMPORT =

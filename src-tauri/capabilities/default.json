@@ -6,7 +6,8 @@
     "main",
     "w-*",
     "capture",
-    "island"
+    "island",
+    "editor"
   ],
   "permissions": [
     "core:default",
@@ -18,9 +19,11 @@
     "core:webview:allow-webview-close",
     "core:window:allow-create",
     "core:window:allow-close",
+    "core:window:allow-destroy",
     "core:window:allow-show",
     "core:window:allow-hide",
     "core:window:allow-minimize",
+    "core:window:allow-unminimize",
     "core:window:allow-maximize",
     "core:window:allow-unmaximize",
     "core:window:allow-is-maximized",
@@ -45,7 +48,9 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         { "url": "https://github.com/mxqius/widgeto" },
-        { "url": "https://mxqius.github.io/Widgeto/" }
+        { "url": "https://mxqius.github.io/Widgeto/" },
+        { "url": "https://code.claude.com/docs/en/setup" },
+        { "url": "https://developers.openai.com/codex/cli" }
       ]
     },
     "core:app:default",

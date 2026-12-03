@@ -85,6 +85,7 @@ export default defineConfig({
         widget: at("widget.html"),
         capture: at("capture.html"),
         island: at("island.html"),
+        editor: at("editor.html"),
       },
       output: { manualChunks: vendorChunk },
     },
