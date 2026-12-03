@@ -24,19 +24,40 @@ const ECHO_MS = 1200;
 /**
  * The meters are moved straight in the page rather than through React: at
  * fifteen a second, rendering the whole panel for them would be most of its cost.
+ *
+ * They glide by script, not by a CSS transition: a transition that stops and
+ * starts with every reading makes the browser lift the rows under it into
+ * layers of their own and drop them again, and the text shakes as it does.
  */
 type Meters = Map<string, HTMLElement>;
 const MeterContext = createContext<Meters>(new Map());
+
+/** How much of the way to the reading a meter goes each frame. */
+const METER_EASE = 0.35;
 
 function useMeters(): Meters {
   const [meters] = useState<Meters>(() => new Map());
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
-    const set = (id: string, peak: number) => {
-      const el = meters.get(id);
-      if (el) el.style.transform = `scaleX(${Math.sqrt(peak).toFixed(3)})`;
+    let frame = 0;
+    const target = new Map<string, number>();
+    const shown = new Map<string, number>();
+    const step = () => {
+      frame = 0;
+      let moving = false;
+      target.forEach((to, id) => {
+        const from = shown.get(id) ?? 0;
+        const next = Math.abs(to - from) < 0.002 ? to : from + (to - from) * METER_EASE;
+        if (next !== to) moving = true;
+        if (next === from) return;
+        shown.set(id, next);
+        const el = meters.get(id);
+        if (el) el.style.transform = `scaleX(${next.toFixed(3)})`;
+      });
+      if (moving && alive) frame = requestAnimationFrame(step);
     };
+    const set = (id: string, peak: number) => target.set(id, Math.sqrt(peak));
     const run = async () => {
       try {
         const l = isTauri()
@@ -44,6 +65,7 @@ function useMeters(): Meters {
           : { devices: SAMPLE_MIXER.outputs.map((d): [string, number] => [d.id, Math.random() * 0.5]), apps: SAMPLE_MIXER.apps.map((a): [string, number] => [a.id, a.active ? Math.random() * 0.5 : 0]) };
         l.devices.forEach(([id, p]) => set(id, p));
         l.apps.forEach(([id, p]) => set(id, p));
+        if (!frame && alive) frame = requestAnimationFrame(step);
       } catch {
         /* the next look may do better */
       }
@@ -53,6 +75,7 @@ function useMeters(): Meters {
     return () => {
       alive = false;
       clearTimeout(timer);
+      cancelAnimationFrame(frame);
     };
   }, [meters]);
   return meters;

@@ -909,7 +909,7 @@ body { user-select: none; cursor: default; }
 .island-mix-face:hover { background: rgba(255, 255, 255, 0.14); }
 .island-mix-face.is-muted > :first-child { opacity: 0.2; }
 
-/* moved by script, fifteen times a second */
+/* moved by script every frame while it settles; no transition, see MixerPanel */
 .island-meter {
   display: block;
   height: 100%;
@@ -917,7 +917,7 @@ body { user-select: none; cursor: default; }
   background: #4ade80;
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 90ms linear;
+  will-change: transform;
 }
 [data-reduce] .island-rec-dot { animation: none; }
 [data-reduce] .island-swatch { transition: none; }
