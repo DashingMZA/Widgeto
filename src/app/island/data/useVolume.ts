@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { setMuted, setVolume, type Volume } from "@/shared/ipc/commands";
+import { useCoalesced } from "./useCoalesced";
 
 /** After the island itself changes the volume, ignore echoes for this long. */
 const ECHO_MS = 700;
@@ -9,9 +10,7 @@ const ECHO_MS = 700;
  *
  * The native watcher is the source of truth, but while the user drags the
  * slider or scrolls over the island the local value leads, so the control
- * never snaps back to a reading taken a moment before their own change. Writes
- * are coalesced: however fast the pointer moves, at most one call is in
- * flight, and it always carries the latest level.
+ * never snaps back to a reading taken a moment before their own change.
  */
 export function useVolume(native: Volume | undefined, live: boolean, onLocal?: (v: Volume) => void) {
   const [vol, setVol] = useState<Volume | undefined>(native);
@@ -23,22 +22,7 @@ export function useVolume(native: Volume | undefined, live: boolean, onLocal?: (
     if (native && Date.now() - touched.current > ECHO_MS) setVol(native);
   }, [native]);
 
-  const pending = useRef<number | null>(null);
-  const busy = useRef(false);
-  const flush = useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
-    while (pending.current !== null) {
-      const level = pending.current;
-      pending.current = null;
-      try {
-        await setVolume(level);
-      } catch {
-        /* no output device */
-      }
-    }
-    busy.current = false;
-  }, []);
+  const send = useCoalesced(setVolume);
 
   const set = useCallback(
     (level: number) => {
@@ -48,12 +32,9 @@ export function useVolume(native: Volume | undefined, live: boolean, onLocal?: (
       current.current = next;
       setVol(next);
       onLocal?.(next);
-      if (live) {
-        pending.current = l;
-        void flush();
-      }
+      if (live) send(l);
     },
-    [live, flush, onLocal],
+    [live, send, onLocal],
   );
 
   const toggleMute = useCallback(() => {
