@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, MotionConfig } from "motion/react";
 import { Tooltip } from "@base-ui/react/tooltip";
 import ManagerChrome from "./chrome/ManagerChrome";
 import Sidebar from "./chrome/Sidebar";
@@ -119,36 +119,38 @@ export default function ManagerUI() {
   const Panel = tab === "desktop" ? null : PAGES[tab];
 
   return (
-    <Tooltip.Provider delay={350} closeDelay={80}>
-      <div className="flex h-full w-full flex-col overflow-hidden rounded-lg bg-ink-950">
-        <ManagerChrome minimal={onboarding} />
+    <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>
+      <Tooltip.Provider delay={350} closeDelay={80}>
+        <div className="flex h-full w-full flex-col overflow-hidden rounded-lg bg-ink-950">
+          <ManagerChrome minimal={onboarding} />
 
-        <div className="relative flex min-h-0 flex-1">
-          {/* the pages are not drawn behind a first run: there is nothing on them yet */}
-          {(onboarded || replay) && (
-            <div className="contents" inert={onboarding}>
-              <Sidebar tab={tab} onTab={go} />
-              <main className="min-w-0 flex-1 overflow-hidden rounded-ss-lg border-s border-t border-white/6 bg-ink-900">
-                <div key={kind ?? tab} className={reduceMotion ? "h-full" : "page-in h-full"}>
-                  {Panel ? (
-                    <Suspense>
-                      <Panel />
-                    </Suspense>
-                  ) : kind ? (
-                    <WidgetPage kind={kind} onBack={closeWidget} />
-                  ) : (
-                    <ManagerBoard onOpen={setKind} />
-                  )}
-                </div>
-              </main>
-            </div>
-          )}
-          <AnimatePresence>
-            {onboarding && <Onboarding key={replay ? "replay" : "first"} replay={onboarded} />}
-          </AnimatePresence>
+          <div className="relative flex min-h-0 flex-1">
+            {/* the pages are not drawn behind a first run: there is nothing on them yet */}
+            {(onboarded || replay) && (
+              <div className="contents" inert={onboarding}>
+                <Sidebar tab={tab} onTab={go} />
+                <main className="shell-page me-2 mb-2 min-w-0 flex-1 overflow-hidden">
+                  <div key={kind ?? tab} className={reduceMotion ? "h-full" : "page-in h-full"}>
+                    {Panel ? (
+                      <Suspense>
+                        <Panel />
+                      </Suspense>
+                    ) : kind ? (
+                      <WidgetPage kind={kind} onBack={closeWidget} />
+                    ) : (
+                      <ManagerBoard onOpen={setKind} />
+                    )}
+                  </div>
+                </main>
+              </div>
+            )}
+            <AnimatePresence>
+              {onboarding && <Onboarding key={replay ? "replay" : "first"} replay={onboarded} />}
+            </AnimatePresence>
+          </div>
         </div>
-      </div>
-      {!onboarding && <UpdateDialog />}
-    </Tooltip.Provider>
+        {!onboarding && <UpdateDialog />}
+      </Tooltip.Provider>
+    </MotionConfig>
   );
 }

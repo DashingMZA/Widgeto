@@ -19,7 +19,7 @@ export function SettingRow({
   stack?: boolean;
 }) {
   return (
-    <div className={cn("flex gap-x-5 gap-y-2 px-3.5 py-2.5", stack ? "flex-col" : "items-center justify-between")}>
+    <div className={cn("flex gap-x-5 gap-y-2 px-4 py-3", stack ? "flex-col" : "items-center justify-between")}>
       <div className="min-w-0">
         <div className="text-[12.5px] text-ink-100">{title}</div>
         {hint && <div className="mt-0.5 text-[11px] leading-[1.45] text-ink-500">{hint}</div>}
@@ -34,9 +34,9 @@ export const Slot = ({ children }: { children: ReactNode }) => <div className="w
 
 export function SettingGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mb-5">
-      <h2 className="mb-1.5 px-0.5 text-[11.5px] font-semibold text-ink-400">{title}</h2>
-      <div className="card divide-y divide-white/5">{children}</div>
+    <section className="mb-6">
+      <h2 className="mb-2 px-1 text-[11.5px] font-semibold text-ink-400">{title}</h2>
+      <div className="card divide-y divide-white/[0.045]">{children}</div>
     </section>
   );
 }

@@ -9,6 +9,7 @@ import { digits } from "@/shared/i18n/format";
 import { getLang, isRtl } from "@/shared/i18n/locale";
 import { between, bounds, drawOp, EMPTY, FONT, render, type Doc, type Op, type Rect, type Tool } from "./draw";
 import { useT } from "./i18n";
+import { AnyColour } from "./AnyColour";
 
 const TOOLS = [
   { id: "pen", icon: Pencil, label: "Pen", key: "P" },
@@ -235,9 +236,7 @@ export default function Editor() {
               onClick={() => setColour(c)}
             />
           ))}
-          <label className="editor-swatch editor-any" title={t("Another colour")}>
-            <input type="color" value={colour} aria-label={t("Another colour")} onChange={(e) => setColour(e.target.value)} />
-          </label>
+          <AnyColour value={colour} custom={!COLOURS.includes(colour)} onChange={setColour} />
         </div>
         <i className="editor-sep" />
         <div className="flex gap-0.5" role="radiogroup" aria-label={t("Thickness")}>

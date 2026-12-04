@@ -110,11 +110,11 @@ export function AppPicker({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-980 bg-black/60" />
+        <Dialog.Backdrop className="fixed inset-0 z-980 bg-black/65 backdrop-blur-[2px]" />
         <Dialog.Popup
           className="popup fixed top-1/2 left-1/2 z-990 flex max-h-[80vh] w-105 -translate-x-1/2
-                     -translate-y-1/2 flex-col rounded-xl border border-white/10 bg-ink-850 p-4
-                     shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] outline-none"
+                     -translate-y-1/2 flex-col dialog p-4
+                     outline-none"
         >
           <Dialog.Title className="heading text-[14px]">{t("Add apps")}</Dialog.Title>
           <Dialog.Description className="mt-0.5 text-[11.5px] text-ink-500">
@@ -138,7 +138,7 @@ export function AppPicker({
             />
           </label>
 
-          <div className="mt-2 min-h-40 flex-1 overflow-y-auto rounded-lg bg-black/22 p-1">
+          <div className="well mt-2 min-h-40 flex-1 overflow-y-auto p-1">
             {apps === null ? (
               <div className="px-3 py-6 text-center text-[12px] text-ink-500">{t("Looking for your apps…")}</div>
             ) : shown.length === 0 ? (
@@ -155,7 +155,7 @@ export function AppPicker({
                     disabled={added}
                     onClick={() => toggle(a)}
                     className={cn(
-                      "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-start text-[12px] transition-colors",
+                      "flex w-full items-center gap-2.5 rounded-[11px] px-2 py-1.5 text-start text-[12px] transition-colors",
                       added ? "cursor-default opacity-45" : "hover:bg-white/6",
                       on && "bg-white/8",
                     )}

@@ -78,7 +78,7 @@ function StationRow({ station, children }: { station: Station; children?: ReactN
   const fav = isFavorite(r, station.id);
   const meta = stationMeta(station);
   return (
-    <div className="flex items-center gap-2 rounded-md bg-black/18 px-2 py-1.5">
+    <div className="flex items-center gap-2 rounded-[12px] bg-black/22 px-2.5 py-1.5">
       <StationIcon station={station} size={24} radius={6} />
       <div className="min-w-0 flex-1">
         <div dir="auto" className="truncate text-start text-[11.5px] font-medium text-ink-100">

@@ -93,7 +93,7 @@ export function AboutTab() {
           </p>
           <pre
             dir="ltr"
-            className="mt-2.5 overflow-x-auto rounded-md bg-black/25 p-2.5 font-mono text-[11px] leading-relaxed text-ink-400"
+            className="mt-2.5 overflow-x-auto well p-3 font-mono text-[11px] leading-relaxed text-ink-400"
           >
             {diagnostics}
           </pre>

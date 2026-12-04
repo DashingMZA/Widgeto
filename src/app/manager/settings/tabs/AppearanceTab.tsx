@@ -2,6 +2,8 @@ import { Page, Picker, Range, Segmented, SettingGroup, SettingRow, Slot, Toggle 
 import { PageIcon } from "@/app/manager/settings/PageIcon";
 import { useApp } from "@/app/manager/store";
 import { AccentSwatches } from "@/app/manager/ui/AccentSwatches";
+import { ColourButton } from "@/app/manager/ui/ColourButton";
+import { ACCENTS } from "@/app/manager/ui/accents";
 import { WidgetTile } from "@/app/manager/preview/WidgetTile";
 import { LowMemoryToggle } from "../controls/LowMemoryToggle";
 import type { LangSetting } from "@/shared/i18n/locale";
@@ -23,7 +25,13 @@ export function AppearanceTab() {
     >
       <SettingGroup title={t("Tiles")}>
         <SettingRow title={t("Accent colour")} hint={t("Tints your widgets, the island and this window.")}>
-          <AccentSwatches value={s.accent} onChange={(accent) => update({ accent })} />
+          <AccentSwatches value={s.accent} onChange={(accent) => update({ accent })}>
+            <ColourButton
+              value={s.accent}
+              onChange={(accent) => update({ accent })}
+              custom={!ACCENTS.some((c) => c.toLowerCase() === s.accent.toLowerCase())}
+            />
+          </AccentSwatches>
         </SettingRow>
         <SettingRow title={t("Corner radius")}>
           <Slot>

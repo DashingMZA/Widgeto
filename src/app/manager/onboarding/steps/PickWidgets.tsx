@@ -58,8 +58,8 @@ export const PickWidgets = forwardRef<HTMLHeadingElement, { draft: Draft; set: S
                 title={def.description}
                 onClick={() => toggle(def.kind)}
                 className={cn(
-                  "group relative flex flex-col items-center rounded-lg border px-2 pt-3.5 pb-2 transition-colors",
-                  on ? "border-white/6 bg-ink-850" : "border-transparent hover:bg-white/3",
+                  "group relative flex flex-col items-center rounded-[20px] px-2 pt-3.5 pb-2.5 transition-[background-color,transform] duration-200 ease-spring active:scale-[0.97]",
+                  on ? "bg-ink-850 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]" : "hover:bg-white/4",
                 )}
               >
                 <Tile

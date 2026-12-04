@@ -12,12 +12,13 @@
 @utility app-drag { -webkit-app-region: drag; }
 
 /*
- * Colour in this window always means something: the user's accent marks what is
- * on, chosen or next, and each page has an icon in its own hue. Grounds stay
- * quiet — graphite with a breath of the accent in it, never a colourful backdrop.
+ * The manager speaks the island's language: a black frame, the page as one
+ * rounded shape lifted off it, controls drawn as pills, white for the thing
+ * you press and the user's accent for whatever is on, chosen or next.
  *
- * The ramp reuses the shared ink names, lifted from near-black so secondary
- * text clears 4.5:1 on every surface it is used on.
+ * Grounds stay quiet — near-black with a breath of the accent in it. The ramp
+ * reuses the shared ink names; secondary text clears 4.5:1 on every surface
+ * it is used on.
  */
 @theme {
   --font-sans: "Vazirmatn Persian", "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
@@ -27,18 +28,22 @@
   --color-on-accent: var(--accent-on);
   --color-accent-text: var(--accent-text);
 
-  --color-ink-950: color-mix(in oklab, #111213 96%, var(--accent)); /* the frame: title bar and sidebar */
-  --color-ink-900: color-mix(in oklab, #18191b 96.5%, var(--accent)); /* the page */
-  --color-ink-850: color-mix(in oklab, #1f2123 95.5%, var(--accent)); /* cards */
-  --color-ink-800: color-mix(in oklab, #26282b 95%, var(--accent)); /* popups, raised controls */
-  --color-ink-750: color-mix(in oklab, #2e3034 94%, var(--accent));
-  --color-ink-700: color-mix(in oklab, #3a3d41 93%, var(--accent));
+  --color-ink-950: color-mix(in oklab, #080809 97.5%, var(--accent)); /* the frame: title bar and sidebar */
+  --color-ink-900: color-mix(in oklab, #111113 97%, var(--accent)); /* the page */
+  --color-ink-850: color-mix(in oklab, #1a1a1d 96.5%, var(--accent)); /* cards */
+  --color-ink-800: color-mix(in oklab, #222226 96%, var(--accent)); /* popups, raised controls */
+  --color-ink-750: color-mix(in oklab, #2b2b30 95%, var(--accent));
+  --color-ink-700: color-mix(in oklab, #36363b 94%, var(--accent));
   --color-ink-600: #5d6065;
   --color-ink-500: #94979c; /* hints */
   --color-ink-400: #a6a9ad;
   --color-ink-300: #bfc1c4;
   --color-ink-200: #d6d7d9;
   --color-ink-100: #f1f1f0;
+
+  /* the island's two curves: a settle, and a settle that overshoots a little */
+  --ease-settle: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.4, 1);
 }
 
 /* until the runtime has read the user's accent (see lib/accent.ts) */
@@ -46,6 +51,8 @@
   --accent-fill: var(--accent);
   --accent-on: #14040f;
   --accent-text: color-mix(in oklab, var(--accent) 72%, #fff);
+  /* the light catching a black edge, as on the island */
+  --hairline: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
 body { font-size: 12.5px; }
@@ -61,110 +68,189 @@ body { font-size: 12.5px; }
 
 @layer components {
   .btn {
-    @apply inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md px-2.5 h-7 text-[12px] font-medium
-           whitespace-nowrap transition-colors duration-150 select-none;
-    background: rgba(255, 255, 255, 0.07);
+    @apply inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 h-7.5 text-[12px] font-medium
+           whitespace-nowrap select-none;
+    background: rgba(255, 255, 255, 0.08);
     color: var(--color-ink-100);
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      transform 200ms var(--ease-spring);
   }
-  .btn:hover { background: rgba(255, 255, 255, 0.12); }
-  .btn:active { background: rgba(255, 255, 255, 0.05); }
+  .btn:hover { background: rgba(255, 255, 255, 0.13); }
+  .btn:active { transform: scale(0.95); }
   .btn:disabled { opacity: 0.4; pointer-events: none; }
   .btn[data-selected="true"] { background: var(--accent-fill); color: var(--accent-on); }
   .btn[data-selected="true"]:hover { filter: brightness(1.08); }
 
   /* no surface until it is pointed at: icon buttons, dismissals */
   .btn-ghost { background: transparent; color: var(--color-ink-400); }
-  .btn-ghost:hover { background: rgba(255, 255, 255, 0.07); color: var(--color-ink-100); }
+  .btn-ghost:hover { background: rgba(255, 255, 255, 0.08); color: var(--color-ink-100); }
 
-  .btn-primary { background: var(--accent-fill); color: var(--accent-on); font-weight: 600; }
-  .btn-primary:hover { background: color-mix(in oklab, var(--accent-fill) 88%, #fff); }
-  .btn-primary:active { background: color-mix(in oklab, var(--accent-fill) 90%, #000); }
+  /* the thing to press, in the island's white */
+  .btn-primary { background: #fff; color: #0a0a0b; font-weight: 600; }
+  .btn-primary:hover { background: #fff; transform: scale(1.03); }
+  .btn-primary:active { transform: scale(0.95); }
 
   .btn-danger { color: #f3a6a0; }
   .btn-danger:hover { background: rgba(220, 80, 70, 0.18); }
   .btn-danger[data-armed="true"] { background: #c8483f; color: #fff; }
 
   .chip {
-    @apply inline-flex items-center gap-1 rounded-md px-1.5 h-5 text-[11px] font-medium;
-    background: rgba(255, 255, 255, 0.07);
+    @apply inline-flex items-center gap-1 rounded-full px-2 h-5 text-[11px] font-medium;
+    background: rgba(255, 255, 255, 0.08);
     color: var(--color-ink-300);
   }
 
+  /* a typed value, in the Ask field's shape */
   .field {
-    @apply w-full rounded-md px-2.5 h-7.5 text-[12px] outline-none transition-colors;
-    background: rgba(0, 0, 0, 0.22);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    @apply w-full rounded-full px-3 h-8 text-[12px] outline-none;
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: var(--hairline);
     color: var(--color-ink-100);
+    transition: background-color 200ms ease, box-shadow 200ms ease;
   }
+  textarea.field { @apply h-auto rounded-[14px] py-2; }
   .field::placeholder { color: var(--color-ink-500); opacity: 0.75; }
-  .field:hover { border-color: rgba(255, 255, 255, 0.16); }
-  .field:focus, .field:focus-within { border-color: var(--accent-fill); }
+  .field:hover { background: rgba(255, 255, 255, 0.08); }
+  .field:focus,
+  .field:focus-within {
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 0 0 1px var(--accent-fill);
+  }
 
   .kbd {
-    @apply inline-grid h-5.5 min-w-5.5 place-items-center rounded-[5px] px-1.5 text-[11px] font-medium;
+    @apply inline-grid h-5.5 min-w-5.5 place-items-center rounded-[7px] px-1.5 text-[11px] font-medium;
     font-family: var(--font-sans);
-    background: rgba(255, 255, 255, 0.08);
-    border-bottom: 1px solid rgba(0, 0, 0, 0.5);
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.5), var(--hairline);
     color: var(--color-ink-200);
   }
 
-  /* a group of settings */
+  /* a group of settings: one of the island's soft cards */
   .card {
-    @apply overflow-hidden rounded-lg;
+    @apply overflow-hidden rounded-[20px];
     background: var(--color-ink-850);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: var(--hairline);
+  }
+
+  /* a sunken list or block of text inside a card */
+  .well {
+    @apply rounded-[14px];
+    background: rgba(0, 0, 0, 0.28);
+  }
+
+  /* every popup — menus, lists, tooltips — is a small black island */
+  .menu {
+    @apply rounded-[16px] p-1 outline-none;
+    background: color-mix(in oklab, #0b0b0c 97%, var(--accent));
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 18px 40px -10px rgba(0, 0, 0, 0.75);
+  }
+  .menu-item {
+    @apply flex cursor-default items-center gap-2 rounded-[11px] px-2.5 py-1.5 text-[12px] text-ink-200
+           outline-none select-none;
+  }
+  .menu-item[data-highlighted] { background: rgba(255, 255, 255, 0.1); color: #fff; }
+
+  /* a dialog: the island opened up over a dimmed window */
+  .dialog {
+    @apply rounded-[24px];
+    background: color-mix(in oklab, #0d0d0f 97%, var(--accent));
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 30px 80px -20px rgba(0, 0, 0, 0.9);
   }
 
   .heading {
     font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-weight: 640;
+    letter-spacing: -0.022em;
     color: var(--color-ink-100);
   }
 
   /* a page's icon; hue and strength come from the tile, lightness does not */
   .icon-tile {
     @apply grid shrink-0 place-items-center transition-colors duration-150;
-    border-radius: 32%;
-    background: oklch(0.43 calc(0.125 * var(--c)) var(--h));
+    border-radius: 999px;
+    background: oklch(0.4 calc(0.12 * var(--c)) var(--h));
     color: oklch(0.9 calc(0.09 * var(--c)) var(--h));
     box-shadow: inset 0 0 0 1px oklch(0.86 calc(0.1 * var(--c)) var(--h) / 0.12);
   }
   .icon-tile[data-vivid="true"] {
-    background: oklch(0.74 calc(0.16 * var(--c)) var(--h));
-    color: oklch(0.22 calc(0.06 * var(--c)) var(--h));
+    background: oklch(0.76 calc(0.16 * var(--c)) var(--h));
+    color: oklch(0.2 calc(0.06 * var(--c)) var(--h));
+    box-shadow: 0 0 14px -3px oklch(0.76 calc(0.16 * var(--c)) var(--h) / 0.55);
   }
 
-  .page-in { animation: page-in 160ms var(--ease-out-expo); }
+  /* a page arrives the way an island panel does: up, and out of a blur */
+  /* backwards, not both: a filter left on afterwards would trap fixed children */
+  .page-in { animation: page-in 300ms var(--ease-settle) backwards; }
 }
 
 @keyframes page-in {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(6px); filter: blur(3px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  /* a page's icon; hue and strength come from the tile, lightness does not */
-  .icon-tile {
-    @apply grid shrink-0 place-items-center transition-colors duration-150;
-    border-radius: 32%;
-    background: oklch(0.43 calc(0.125 * var(--c)) var(--h));
-    color: oklch(0.9 calc(0.09 * var(--c)) var(--h));
-    box-shadow: inset 0 0 0 1px oklch(0.86 calc(0.1 * var(--c)) var(--h) / 0.12);
-  }
-  .icon-tile[data-vivid="true"] {
-    background: oklch(0.74 calc(0.16 * var(--c)) var(--h));
-    color: oklch(0.22 calc(0.06 * var(--c)) var(--h));
-  }
-
   .page-in { animation: none; }
 }
 
 html:lang(fa) .heading { font-family: "Vazirmatn Variable", var(--font-sans); }
 
+/* ------------------------------------------------------------- the frame -- */
+
+/* the page: one rounded shape lifted off the black frame */
+.shell-page {
+  background: var(--color-ink-900);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 10px 30px -12px rgba(0, 0, 0, 0.7);
+}
+
+/*
+ * The title bar's notch: the app's name in a black shape hanging from the top
+ * edge, flared into it either side the way the island's notch style is.
+ */
+.title-notch {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 14px 1px;
+  border-radius: 0 0 13px 13px;
+  background: #000;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.09);
+  pointer-events: none;
+}
+.title-notch::before,
+.title-notch::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 9px;
+  height: 9px;
+}
+.title-notch::before {
+  right: 100%;
+  margin-right: -0.5px;
+  background: radial-gradient(100% 100% at 0 100%, transparent calc(100% - 0.75px), #000 calc(100% + 0.25px));
+}
+.title-notch::after {
+  left: 100%;
+  margin-left: -0.5px;
+  background: radial-gradient(100% 100% at 100% 100%, transparent calc(100% - 0.75px), #000 calc(100% + 0.25px));
+}
 /* a screen with nothing on it: the wallpaper behind every preview, in a dusk of the accent */
 .stage {
   position: relative;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 14px;
   background:
     linear-gradient(118deg, transparent 46%, rgba(255, 255, 255, 0.055) 46.2%, rgba(255, 255, 255, 0.02) 78%, transparent 78.2%),
     linear-gradient(

@@ -34,27 +34,28 @@ export default function ManagerBoard({ onOpen }: { onOpen: (kind: WidgetKind) =>
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-160 px-6 pt-5 pb-5">
-        <section className="grid grid-cols-[264px_minmax(0,1fr)] items-center gap-5">
+      <div className="mx-auto w-full max-w-160 px-6 pt-6 pb-6">
+        {/* the desktop as it is, in one of the island's cards */}
+        <section className="card grid grid-cols-[264px_minmax(0,1fr)] items-center gap-5 p-3 pe-4">
           <DesktopMap width={264} onPick={onOpen} />
           <div className="min-w-0">
-            <h1 className="heading text-[17px] leading-tight">
+            <h1 className="heading text-[21px] leading-[1.15]">
               {t("{live} of {total} on your desktop", { live, total: WIDGETS.length })}
             </h1>
-            <p className="mt-1 text-[11.5px] leading-[1.45] text-ink-500">
+            <p className="mt-1.5 text-[11.5px] leading-[1.45] text-ink-500">
               {t("Drag a widget on screen to move it. It snaps to corners, edges and its neighbours.")}
             </p>
             <Actions live={live} />
           </div>
         </section>
 
-        <div className="mt-5">
+        <div className="mt-6">
           <ProfileBar />
         </div>
 
-        <div className="mt-5 mb-2 flex items-center gap-2">
-          <h2 className="flex-1 text-[12.5px] font-semibold text-ink-200">{t("Widgets")}</h2>
-          <label className="field flex h-7.5 w-40 items-center gap-2">
+        <div className="mt-6 mb-2.5 flex items-center gap-2">
+          <h2 className="flex-1 px-1 text-[12.5px] font-semibold text-ink-200">{t("Widgets")}</h2>
+          <label className="field flex w-40 items-center gap-2">
             <Search size={13} className="shrink-0 text-ink-500" />
             <input
               value={query}
@@ -110,7 +111,7 @@ function Actions({ live }: { live: number }) {
   const all = live === WIDGETS.length;
 
   return (
-    <div className="mt-3 grid grid-cols-2 gap-1.5">
+    <div className="mt-3.5 grid grid-cols-2 gap-1.5">
       {/* nothing may move while everything is locked */}
       <button className="btn" disabled={lockAll} onClick={() => autoArrangeNow()}>
         <ArrowDownUp size={13} className="text-accent-text" /> {t("Arrange")}

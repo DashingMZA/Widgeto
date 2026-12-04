@@ -10,8 +10,7 @@ const BUILTIN_NAME = { work: "Work", focus: "Focus", gaming: "Gaming" } as const
 
 const BUILTIN_ICON = { work: Briefcase, focus: Target, gaming: Gamepad2 } as const;
 
-const ITEM =
-  "flex cursor-default items-center gap-2 rounded-[5px] px-2 py-1.5 text-[12px] text-ink-200 outline-none select-none data-highlighted:bg-(--accent-soft) data-highlighted:text-white";
+const ITEM = "menu-item";
 
 /**
  * Profiles: one click reshapes the desktop. The built-ins lay themselves out
@@ -50,7 +49,7 @@ export const ProfileBar = memo(function ProfileBar() {
 
   return (
     <section>
-      <h2 className="mb-2 text-[12.5px] font-semibold text-ink-200">{t("Profiles")}</h2>
+      <h2 className="mb-2.5 px-1 text-[12.5px] font-semibold text-ink-200">{t("Profiles")}</h2>
       <div className="flex flex-wrap items-center gap-1.5">
         {profiles.map((p) => {
           const on = active === p.id;
@@ -68,7 +67,7 @@ export const ProfileBar = memo(function ProfileBar() {
                   if (e.key === "Enter") commitRename();
                   if (e.key === "Escape") setEditing(null);
                 }}
-                className="field h-7 w-28"
+                className="field h-7.5 w-28"
               />
             );
           }
@@ -102,8 +101,7 @@ export const ProfileBar = memo(function ProfileBar() {
                   <Menu.Portal>
                     <Menu.Positioner sideOffset={6} align="start" className="z-900 outline-none">
                       <Menu.Popup
-                        className="popup min-w-44 rounded-lg border border-white/10 bg-ink-800 p-1 outline-none
-                                   shadow-[0_16px_40px_-12px_rgba(0,0,0,0.8)]"
+                        className="popup menu min-w-44"
                       >
                         <Menu.Item className={ITEM} onClick={() => updateProfile(p.id)}>
                           <Save size={13} /> {t("Update to the current layout")}

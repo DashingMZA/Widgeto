@@ -43,7 +43,7 @@ export function CalendarPanel({ kind }: { kind: WidgetKind }) {
           {c.sources.map((path) => (
             <div
               key={path}
-              className="flex items-center gap-2 rounded-md bg-black/18 px-2 py-1.5"
+              className="flex items-center gap-2 rounded-[12px] bg-black/22 px-2.5 py-1.5"
             >
               <span dir="auto" className="min-w-0 flex-1 truncate text-start text-[11px] text-ink-300" title={path}>
                 {path.split(/[\/]/).pop()}

@@ -20,11 +20,11 @@ export function Page({
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-160 px-6 pb-4">
-        <header className="flex items-center gap-3 pt-4.5 pb-3.5">
+        <header className="flex items-center gap-3.5 pt-6 pb-4">
           {icon}
           <div className="min-w-0">
-            <h1 className="heading text-[17px] leading-tight">{title}</h1>
-            {blurb && <p className="mt-0.5 text-[12px] text-ink-500">{blurb}</p>}
+            <h1 className="heading text-[21px] leading-tight">{title}</h1>
+            {blurb && <p className="mt-1 text-[12px] text-ink-500">{blurb}</p>}
           </div>
         </header>
         {preview && (

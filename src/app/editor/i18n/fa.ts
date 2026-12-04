@@ -28,4 +28,9 @@ export default {
   "Smaller": "کوچک‌تر",
   "Bigger": "بزرگ‌تر",
   "Fit to the window": "هم‌اندازه‌ی پنجره",
+  "Saturation and brightness": "اشباع و روشنایی",
+  "Hue": "فام",
+  "Hex code": "کد هگز",
+  "Pick a colour from the screen": "برداشتن رنگ از صفحه",
+  "Recent": "اخیر",
 } as const;

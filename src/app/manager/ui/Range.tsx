@@ -31,15 +31,20 @@ export function Range({
         onValueChange={(v) => onChange(Array.isArray(v) ? v[0] : v)}
         // sliders keep low-to-high left to right in every language
         dir="ltr"
-        className="w-full data-disabled:opacity-35"
+        className="group w-full data-disabled:opacity-35"
       >
         <Slider.Control className="flex h-5 w-full items-center">
-          <Slider.Track className="h-1 w-full rounded-full bg-white/12">
+          {/* the island's slider: a thin line that thickens under the pointer */}
+          <Slider.Track
+            className="h-1 w-full rounded-full bg-white/14 transition-[height] duration-200 ease-spring
+                       group-hover:h-1.75 group-data-dragging:h-1.75"
+          >
             <Slider.Indicator className="h-full rounded-full bg-accent" />
             <Slider.Thumb
               aria-label={label}
-              className="size-3.25 rounded-full bg-ink-100 shadow-[0_0_0_3px_var(--color-ink-850)]
-                         hover:bg-white has-focus-visible:outline-2
+              className="size-3.5 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.5)]
+                         transition-transform duration-200 ease-spring hover:scale-115
+                         has-focus-visible:outline-2
                          has-focus-visible:outline-offset-3 has-focus-visible:outline-accent-text"
             />
           </Slider.Track>

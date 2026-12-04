@@ -127,3 +127,22 @@ export function contrast(a: string, b: string): number {
 /** Black or white, whichever reads better on it. */
 export const inkOn = (hex: string) =>
   contrast(hex, "#ffffff") >= contrast(hex, "#000000") ? "#ffffff" : "#000000";
+
+/** Hue in degrees, saturation and value 0 – 1: the axes a picker's square and strip are drawn on. */
+export function toHsv(hex: string): [h: number, s: number, v: number] {
+  const [r, g, b] = toRgb(hex);
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  const s = max === 0 ? 0 : d / max;
+  if (d === 0) return [0, s, max];
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, s, max];
+}
+
+export function fromHsv(h: number, s: number, v: number): string {
+  const f = (n: number) => {
+    const k = (n + h / 60) % 6;
+    return v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
+  };
+  return toHex([f(5), f(3), f(1)]);
+}

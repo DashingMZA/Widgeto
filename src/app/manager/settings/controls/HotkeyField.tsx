@@ -115,7 +115,7 @@ export function HotkeyField({ field }: { field: Field }) {
         onBlur={cancel}
         aria-label={recording ? t("Press a shortcut") : `${keysOf(saved).join(" ")} — ${t("change shortcut")}`}
         className={cn(
-          "flex h-8 min-w-32 items-center justify-center gap-1 rounded-md border px-1.5 transition-colors",
+          "flex h-8 min-w-32 items-center justify-center gap-1 rounded-full border px-2 transition-colors",
           recording ? "border-white/45 bg-black/30" : "border-white/10 bg-black/20 hover:border-white/20",
         )}
       >

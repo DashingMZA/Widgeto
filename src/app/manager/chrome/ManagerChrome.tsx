@@ -19,9 +19,10 @@ export default function ManagerChrome({
     // a window title bar: name on the left, window buttons on the right, in
     // every language — only the words inside it are translated
     <header dir="ltr" className="app-drag relative z-600 flex h-9 shrink-0 items-center">
-      <div className="flex items-center gap-2 ps-3.5">
-        <Mark />
-        <span className="text-[12px] font-semibold text-ink-200">Widgeto</span>
+      {/* the name hangs from the top edge in a black notch, the island's own shape */}
+      <div className="title-notch">
+        <Mark size={12} />
+        <span className="text-[11.5px] font-semibold tracking-[-0.01em] text-white">Widgeto</span>
       </div>
 
       <div className="flex-1" />
@@ -33,7 +34,7 @@ export default function ManagerChrome({
               aria-label={t("Keep this manager above other windows")}
               aria-pressed={pinned}
               className={cn(
-                "grid size-7 place-items-center rounded-md transition-colors hover:bg-white/8 hover:text-ink-100",
+                "grid size-7 place-items-center rounded-full transition-colors hover:bg-white/8 hover:text-ink-100",
                 pinned ? "text-accent-text" : "text-ink-500",
               )}
               onClick={() => update({ managerAlwaysOnTop: !pinned })}

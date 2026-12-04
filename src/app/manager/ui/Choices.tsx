@@ -44,7 +44,7 @@ export function Choices<T extends string>({
           <label
             key={o.value}
             className={cn(
-              "group relative block min-w-0 rounded-lg has-focus-visible:outline-2",
+              "group relative block min-w-0 rounded-[14px] has-focus-visible:outline-2",
               "has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-text",
               disabled && "pointer-events-none opacity-40",
             )}
@@ -59,8 +59,8 @@ export function Choices<T extends string>({
             />
             <span
               className={cn(
-                "block rounded-[10px] p-0.75 ring-inset transition-shadow duration-150",
-                on ? "ring-2 ring-accent" : "ring-1 ring-transparent group-hover:ring-white/25",
+                "block rounded-[14px] p-1 ring-inset transition-[box-shadow,transform] duration-200 ease-spring",
+                on ? "ring-2 ring-accent" : "ring-1 ring-transparent group-hover:ring-white/20 group-active:scale-[0.97]",
               )}
             >
               {o.preview}

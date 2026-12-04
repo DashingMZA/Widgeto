@@ -1,9 +1,8 @@
-import { useState } from "react";
 import { useApp } from "@/app/manager/store";
-import { useFrameCommit } from "@/app/manager/lib/frameCommit";
 import { lookOf, tileAccent } from "@/shared/widgets/kinds";
 import { Choices } from "@/app/manager/ui";
 import { AccentSwatches } from "@/app/manager/ui/AccentSwatches";
+import { ColourButton } from "@/app/manager/ui/ColourButton";
 import { WidgetTile } from "@/app/manager/preview/WidgetTile";
 import type { WidgetKind } from "@/shared/types/widget";
 import { Field } from "./Field";
@@ -13,8 +12,6 @@ const SWATCHES = [
   "#ff4dd8", "#ff5b2e", "#ffb020", "#3ddc84",
   "#4aa8ff", "#7c6cff", "#ff6b8b", "#e8e8e8",
 ];
-
-const RAINBOW = "conic-gradient(#ff4dd8,#ff5b2e,#ffb020,#3ddc84,#4aa8ff,#7c6cff,#ff4dd8)";
 
 /** Colour and ground, offered for every widget. */
 export function AppearanceSection({ kind }: { kind: WidgetKind }) {
@@ -35,19 +32,7 @@ export function AppearanceSection({ kind }: { kind: WidgetKind }) {
   const accent = tileAccent(kind, accentOverride, globalAccent);
   const theme = themeOverride ?? def.theme;
 
-  /**
-   * The picker's own value while it is being dragged. It is tracked locally so
-   * the input stays controlled and never has an older value pushed back at it
-   * mid-drag, while the store — and everything hanging off it — only sees one
-   * value per frame.
-   */
-  const [draft, setDraft] = useState<string | null>(null);
-  const commitAccent = useFrameCommit<string>((v) => setAppearance(kind, { accent: v }));
-
-  const pick = (accent: string | undefined) => {
-    setDraft(null);
-    setAppearance(kind, { accent });
-  };
+  const pick = (accent: string | undefined) => setAppearance(kind, { accent });
 
   return (
     <>
@@ -82,23 +67,11 @@ export function AppearanceSection({ kind }: { kind: WidgetKind }) {
       <Field label={t("Colour")} hint={t("Tints meters, highlights and progress.")} stack>
         <div className="flex items-center gap-2">
           <AccentSwatches value={accent} onChange={pick} colours={SWATCHES}>
-            <label
-              className="relative size-4.5 cursor-pointer overflow-hidden rounded-full has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white/60"
-              title={t("Custom colour")}
-              style={{ background: RAINBOW }}
-            >
-              <input
-                type="color"
-                aria-label={t("Custom colour")}
-                value={draft ?? accent}
-                onChange={(e) => {
-                  setDraft(e.target.value);
-                  commitAccent(e.target.value);
-                }}
-                onBlur={() => setDraft(null)}
-                className="absolute inset-0 cursor-pointer opacity-0"
-              />
-            </label>
+            <ColourButton
+              value={accent}
+              onChange={pick}
+              custom={!SWATCHES.some((c) => c.toLowerCase() === accent.toLowerCase())}
+            />
           </AccentSwatches>
           {accentOverride && (
             <button className="btn btn-ghost ms-auto h-6" onClick={() => pick(undefined)}>

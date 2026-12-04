@@ -42,11 +42,11 @@ export default function UpdateDialog() {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-980 bg-black/60" />
+        <Dialog.Backdrop className="fixed inset-0 z-980 bg-black/65 backdrop-blur-[2px]" />
         <Dialog.Popup
           className="popup fixed top-1/2 left-1/2 z-990 w-95 -translate-x-1/2 -translate-y-1/2
-                     rounded-xl border border-white/10 bg-ink-850 p-5
-                     shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] outline-none"
+                     dialog p-5
+                     outline-none"
         >
           <Dialog.Title className="heading text-[14.5px]">
             {t("Widgeto {version} is available", { version: pendingUpdate.version })}
@@ -56,7 +56,7 @@ export default function UpdateDialog() {
           </Dialog.Description>
 
           {pendingUpdate.body && (
-            <div dir="auto" className="mt-3 max-h-32 overflow-y-auto rounded-md bg-black/22 p-2.5 text-[11.5px] leading-relaxed whitespace-pre-wrap text-ink-400">
+            <div dir="auto" className="mt-3 max-h-32 overflow-y-auto well p-3 text-[11.5px] leading-relaxed whitespace-pre-wrap text-ink-400">
               {pendingUpdate.body}
             </div>
           )}

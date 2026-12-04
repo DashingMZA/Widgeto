@@ -64,7 +64,7 @@ function Row({
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        "group relative flex items-center gap-2 rounded-lg border px-1.5 py-1.5",
+        "group relative flex items-center gap-2 rounded-[14px] border px-1.5 py-1.5",
         isDragging
           ? "z-10 border-white/15 bg-ink-750 shadow-[0_12px_30px_-8px_rgba(0,0,0,0.8)]"
           : "border-white/6 bg-black/15",

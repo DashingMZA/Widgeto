@@ -8,8 +8,7 @@ export function Tip({ label, children }: { label: string; children: ReactNode })
       <Tooltip.Portal>
         <Tooltip.Positioner sideOffset={6} className="z-950">
           <Tooltip.Popup
-            className="popup rounded-md border border-white/10 bg-ink-800 px-2 py-1 text-[11.5px]
-                       text-ink-200 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.8)]"
+            className="popup menu rounded-full px-2.5 py-1 text-[11.5px] font-medium text-ink-100"
           >
             {label}
           </Tooltip.Popup>

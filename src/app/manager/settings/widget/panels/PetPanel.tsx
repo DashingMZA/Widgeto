@@ -24,7 +24,7 @@ export function PetPanel({ kind }: { kind: WidgetKind }) {
             value: sp,
             label: t(sp),
             preview: (
-              <span className="grid place-items-center rounded-[7px] bg-black/25 py-2">
+              <span className="grid place-items-center rounded-[12px] bg-black/25 py-2">
                 <WidgetTile
                   kind="pet"
                   size={44}

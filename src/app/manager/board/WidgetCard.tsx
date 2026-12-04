@@ -41,10 +41,11 @@ export const WidgetCard = memo(function WidgetCard({
         title={def.description}
         aria-label={t("{name} settings", { name: def.name })}
         className={cn(
-          "flex w-full flex-col items-center rounded-lg border px-2 pt-3.5 pb-2 transition-colors",
+          "flex w-full flex-col items-center rounded-[20px] px-2 pt-3.5 pb-2.5",
+          "transition-[background-color,box-shadow,transform] duration-200 ease-spring active:scale-[0.97]",
           on
-            ? "border-white/6 bg-ink-850 hover:border-white/14"
-            : "border-transparent hover:border-white/8 hover:bg-white/3",
+            ? "bg-ink-850 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] hover:bg-ink-800 hover:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]"
+            : "hover:bg-white/4",
         )}
       >
         <WidgetTile
@@ -79,8 +80,11 @@ export const WidgetCard = memo(function WidgetCard({
         title={on ? t("Remove from desktop") : t("Add to desktop")}
         aria-label={on ? t("Remove from desktop") : t("Add to desktop")}
         className={cn(
-          "absolute end-1.5 top-1.5 grid size-5 place-items-center rounded-full transition-colors",
-          on ? "bg-(--accent-soft) text-accent-text hover:bg-accent hover:text-on-accent" : "bg-ink-750 text-ink-300 hover:bg-ink-700 hover:text-white",
+          "absolute end-2 top-2 grid size-5.5 place-items-center rounded-full",
+          "transition-[background-color,color,transform] duration-200 ease-spring active:scale-85",
+          on
+            ? "bg-accent text-on-accent shadow-[0_0_10px_-2px_var(--accent-fill)] hover:scale-110"
+            : "bg-white/10 text-ink-300 hover:scale-110 hover:bg-white hover:text-black",
         )}
       >
         {on ? <Check size={11} strokeWidth={3} /> : <Plus size={12} strokeWidth={2.5} />}

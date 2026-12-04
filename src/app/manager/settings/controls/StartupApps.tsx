@@ -59,7 +59,7 @@ export function StartupApps() {
       </div>
 
       {registered === false && apps.length > 0 && (
-        <div className="mb-2 flex items-center gap-2 rounded-md bg-white/6 py-1 ps-2.5 pe-1 text-[11.5px] text-ink-200">
+        <div className="mb-2 flex items-center gap-2 rounded-full bg-white/6 py-1 ps-3 pe-1 text-[11.5px] text-ink-200">
           <TriangleAlert size={13} className="shrink-0 text-ink-400" />
           <span className="min-w-0 flex-1">{t("Launch at login is off, so these won’t open on their own.")}</span>
           <button

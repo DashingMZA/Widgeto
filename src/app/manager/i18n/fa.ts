@@ -708,4 +708,9 @@ export default {
   "Charge": "شارژ",
   "Charging": "در حال شارژ",
   "Health": "سلامت",
+  "Saturation and brightness": "اشباع و روشنایی",
+  "Hue": "فام",
+  "Hex code": "کد هگز",
+  "Pick a colour from the screen": "برداشتن رنگ از صفحه",
+  "Recent": "اخیر",
 } as const;

@@ -68,7 +68,7 @@ export function MarketsPanel({ kind }: { kind: WidgetKind }) {
             <span
               key={sym}
               className={cn(
-                "flex items-center gap-1 rounded-md py-0.5 ps-2 pe-1 text-[11px] font-semibold",
+                "flex items-center gap-1 rounded-full py-0.5 ps-2.5 pe-1 text-[11px] font-semibold",
                 i === 0 ? "bg-accent text-on-accent" : "bg-white/8 text-ink-100",
               )}
             >
@@ -130,7 +130,7 @@ export function MarketsPanel({ kind }: { kind: WidgetKind }) {
                 disabled={full}
                 title={localName(marketItem(i.symbol), i.symbol)}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] transition-colors disabled:opacity-30",
+                  "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition-colors disabled:opacity-30",
                   on ? "bg-accent text-on-accent" : "bg-white/6 text-ink-300 hover:bg-white/10",
                 )}
               >
