@@ -15,6 +15,27 @@
  * in this window at all.
  */
 
+/*
+ * The island's width, height and the point it grows from, as typed lengths so
+ * they can carry the spring; its box is worked out from them, snapped to
+ * whole screen pixels each frame. See snappedBox in Island.tsx.
+ */
+@property --iw {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ia {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ih {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 html, body, #root { background: transparent; }
 body { user-select: none; cursor: default; }
 
@@ -149,32 +170,66 @@ body { user-select: none; cursor: default; }
 
 /* ------------------------------------------------------------ crossfade -- */
 
+/* left is set inline: pinned where the shape is heading, see Island.tsx */
 .island-layer {
   position: absolute;
   top: 0;
-  left: 50%;
-  translate: -50% 0;
+  /* its own stacking order, so the scene can sit under the view inside it */
+  isolation: isolate;
+}
+/* under the content, so the clock always reads over the scene; a scene of a
+   new size fades in, see Island.tsx */
+.island-layer > .island-fx {
+  z-index: -1;
+  animation: island-fx-in 320ms ease backwards;
+}
+@keyframes island-fx-in {
+  from { opacity: 0; }
+}
+[data-reduce] .island-layer > .island-fx { animation-duration: 1ms; }
+@media (prefers-reduced-motion: reduce) {
+  .island-layer > .island-fx { animation-duration: 1ms; }
 }
 .island-layer.is-entering {
-  animation: island-in 360ms cubic-bezier(0.2, 0.9, 0.25, 1) 50ms both;
+  animation: island-in 360ms cubic-bezier(0.2, 0.9, 0.25, 1) 50ms backwards;
 }
 .island-layer.is-leaving {
   pointer-events: none;
   animation: island-out 120ms ease-in both;
 }
+/*
+ * The ways in hold their first frame through the delay (`backwards`) but not
+ * their last: once in, the view goes back to its own plain style. Held on, a
+ * spent blur(0) would keep it on a layer of its own, drawn through a filter
+ * for as long as it shows, the clock ticking every second included.
+ */
 @keyframes island-in {
   from { opacity: 0; filter: blur(8px); transform: scale(0.92); }
-  to   { opacity: 1; filter: blur(0); transform: scale(1); }
+  to   { opacity: 1; filter: none; transform: none; }
 }
 @keyframes island-out {
-  from { opacity: 1; filter: blur(0); transform: scale(1); }
+  from { opacity: 1; filter: none; transform: none; }
   to   { opacity: 0; filter: blur(6px); transform: scale(1.04); }
 }
 
-.island-panel { animation: island-panel 300ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.island-panel { animation: island-panel 300ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
+/* the panel the island opens on comes in with the island; see Expanded.tsx */
+.island-panel.is-first { animation: none; }
 @keyframes island-panel {
   from { opacity: 0; transform: translateY(6px); filter: blur(3px); }
-  to   { opacity: 1; transform: none; filter: blur(0); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+
+/* The open island, drawn once unseen so its first real opening is smooth;
+   laid out at full size, never painted, never in the way. */
+.island-warm {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  contain: strict;
+  overflow: hidden;
 }
 
 /* ------------------------------------------------------------ equaliser -- */
@@ -226,14 +281,14 @@ body { user-select: none; cursor: default; }
   align-items: center;
   justify-content: center;
 }
-.island-ticker-line.is-entering { animation: island-line-in 420ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.island-ticker-line.is-entering { animation: island-line-in 420ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
 .island-ticker-line.is-leaving { animation: island-line-out 240ms cubic-bezier(0.4, 0, 1, 1) both; }
 @keyframes island-line-in {
   from { opacity: 0; filter: blur(6px); transform: translateY(14px) scale(0.94); }
-  to   { opacity: 1; filter: blur(0); transform: none; }
+  to   { opacity: 1; filter: none; transform: none; }
 }
 @keyframes island-line-out {
-  from { opacity: 1; filter: blur(0); transform: none; }
+  from { opacity: 1; filter: none; transform: none; }
   to   { opacity: 0; filter: blur(6px); transform: translateY(-14px) scale(0.94); }
 }
 .island-glide {
@@ -252,7 +307,7 @@ body { user-select: none; cursor: default; }
   to   { transform: translateX(var(--over)); }
 }
 /* the open panel's words arrive a beat after the panel has made room */
-.island-lyrics { animation: island-panel 420ms cubic-bezier(0.2, 0.9, 0.25, 1) 90ms both; }
+.island-lyrics { animation: island-panel 420ms cubic-bezier(0.2, 0.9, 0.25, 1) 90ms backwards; }
 
 /* ------------------------------------------------------------- controls -- */
 
@@ -422,7 +477,7 @@ body { user-select: none; cursor: default; }
   translate: 0 -50%;
   display: flex;
   gap: 5px;
-  animation: island-in 360ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation: island-in 360ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
 }
 .island-privacy-dot {
   display: block;
@@ -475,7 +530,7 @@ body { user-select: none; cursor: default; }
   animation: island-out-up 180ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 @keyframes island-out-up {
-  from { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+  from { opacity: 1; filter: none; transform: none; }
   to   { opacity: 0; filter: blur(6px); transform: translateY(-14px) scale(0.9); }
 }
 

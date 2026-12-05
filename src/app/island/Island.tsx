@@ -26,7 +26,7 @@ import { IdleCompact, LyricCompact, MediaCompact, PrivacyDots, RadioCompact, Rec
 import { CAMERA_TONE, MIC_TONE } from "./views/glyphs";
 import { Toast } from "./views/Toast";
 import { TuckHandle } from "./views/TuckHandle";
-import { Expanded, TAB_ORDER, type Tab } from "./views/Expanded";
+import { Expanded, preloadPanels, TAB_ORDER, type ExpandedProps, type Tab } from "./views/Expanded";
 import { ResizeHandles, useAskSize, type Size } from "./views/ResizeHandles";
 import { digits, t, useT } from "./i18n";
 import { fmtNumber } from "@/shared/i18n/format";
@@ -120,6 +120,54 @@ const BOTTOM_ROOM = 30;
 const leftOf = (align: IslandAlign, width: number, room: number) =>
   align === "left" ? ISLAND_SIDE_PAD : align === "right" ? room - ISLAND_SIDE_PAD - width : (room - width) / 2;
 
+/**
+ * Where something laid out at the island's final width sits inside the shape
+ * while it morphs, as a CSS `left`: pinned to whatever stays put as the shape
+ * grows and springs — its left edge, its right edge, or its centre, by the
+ * alignment — so it holds still on the screen and the shape only reveals it.
+ * Anchored to the centre whatever the alignment, it would slide sideways and
+ * wobble with the spring whenever the island is set to a side.
+ */
+const pinnedLeft = (align: IslandAlign, full: number) =>
+  align === "left" ? "0px" : align === "right" ? `calc(100% - ${full}px)` : `calc(50% - ${full / 2}px)`;
+
+/** Up to the next even number: a centred island splits its width evenly either side. */
+const even = (n: number) => Math.ceil(n / 2) * 2;
+
+/**
+ * The island's left and width as CSS, snapped to whole screen pixels on every
+ * frame of its spring.
+ *
+ * Mid-spring the box passes through fractions of a pixel — left 168.23, width
+ * 483.53 — and everything inside it is drawn again each frame at that frame's
+ * fraction. The views hold still in layout, but their text and icons come out
+ * a sub-pixel different from one frame to the next, and the whole content
+ * shimmers and shakes as the island opens. Snapped, the content lands on the
+ * same pixels every frame, exactly as when it is still.
+ *
+ * So the spring drives two registered properties instead of left and width
+ * (see island.css): the width, and the point that stays put as the island
+ * grows (its left edge, centre or right edge, by the alignment). Both are
+ * rounded to screen pixels, a centred width to an even number of them so it
+ * grows by the same whole pixel on each side, and the left is worked out from
+ * the two. The height is snapped the same way: a fraction of a pixel there
+ * still changes how the whole island is drawn. `snap` is one screen pixel in
+ * island units.
+ */
+function snappedBox(align: IslandAlign, x: number, w: number, h: number, snap: number) {
+  const k = align === "left" ? 0 : align === "right" ? 1 : 0.5;
+  const width = `round(var(--iw), ${(k === 0.5 ? 2 : 1) * snap}px)`;
+  return {
+    "--iw": `${w}px`,
+    "--ia": `${x + k * w}px`,
+    "--ih": `${h}px`,
+    width,
+    left: k === 0 ? `round(var(--ia), ${snap}px)` : `calc(round(var(--ia), ${snap}px) - ${k} * ${width})`,
+    // the top never moves, so a whole-pixel height keeps the bottom on whole pixels too
+    height: `round(var(--ih), ${snap}px)`,
+  } as React.CSSProperties;
+}
+
 export default function Island() {
   // re-render on a language switch, for the strings built right here
   useT();
@@ -134,7 +182,19 @@ export default function Island() {
   const hoverRef = useRef(hover);
   hoverRef.current = hover;
   const [expanded, setExpanded] = useState(false);
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
   const [tab, setTab] = useState<Tab>("today");
+  // Which tab fits what is going on; filled in below, once the feeds are read.
+  // It is asked as the island opens, so the open island is drawn once, on the
+  // right tab, instead of on the last one and then again on the right one.
+  const pickTab = useRef<() => Tab | null>(() => null);
+  const expand = useCallback(() => {
+    if (expandedRef.current) return;
+    const next = pickTab.current();
+    if (next) setTab(next);
+    setExpanded(true);
+  }, []);
   // set to click-to-open, a click opens it and it stays until the pointer leaves
   const clickOnly = cfg.openOn === "click";
   const [clicked, setClicked] = useState(false);
@@ -183,7 +243,6 @@ export default function Island() {
   const [askFocused, setAskFocused] = useState(false);
   const [askHold, setAskHold] = useState(false);
   const [askSignal, setAskSignal] = useState(0);
-  const askOpening = useRef(false);
   // dragging the chat bigger can take the pointer outside the island
   const [resizing, setResizing] = useState(false);
   const pinned = askFocused || askHold || ask.streaming || resizing;
@@ -212,7 +271,6 @@ export default function Island() {
   const openAsk = useCallback(() => {
     // the Ask hotkey always brings it back
     setTucked(false);
-    askOpening.current = true;
     setTab("ask");
     setAskHold(true);
     setExpanded(true);
@@ -241,7 +299,6 @@ export default function Island() {
   const openCapture = useCallback(
     (view: CaptureView) => {
       setTucked(false);
-      askOpening.current = true;
       setTab("capture");
       setCaptureView(view);
       setHoverHold(false);
@@ -264,15 +321,15 @@ export default function Island() {
   const want = (byPointer || pinned) && !tucked && !picking;
   const openDelay = clickOnly ? 0 : cfg.openDelay;
   useEffect(() => {
-    const t = setTimeout(() => setExpanded(want), want ? openDelay : CLOSE_DELAY);
+    const t = setTimeout(() => (want ? expand() : setExpanded(false)), want ? openDelay : CLOSE_DELAY);
     return () => clearTimeout(t);
     // the delay only matters on the way in
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [want]);
   const open = useCallback(() => {
     setClicked(true);
-    setExpanded(true);
-  }, []);
+    expand();
+  }, [expand]);
 
   /* ----------------------------------------------------------------- feeds */
   const track = useIslandMedia();
@@ -334,8 +391,6 @@ export default function Island() {
   /* ---------------------------------------------------------------- volume */
   const [hud, setHud] = useState(false);
   const hudTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const expandedRef = useRef(expanded);
-  expandedRef.current = expanded;
   const allowHudRef = useRef(cfg.activities);
   allowHudRef.current = cfg.activities;
   const showHud = useCallback(() => {
@@ -474,18 +529,15 @@ export default function Island() {
   });
 
   /* ------------------------------------------------------------ open on a tab */
-  // pick the tab that matches what is going on, every time the island opens
-  useEffect(() => {
-    if (!expanded) return;
-    if (askOpening.current) {
-      askOpening.current = false;
-      return;
-    }
+  // the tab that matches what is going on, every time the island opens by
+  // pointer; null keeps the one it is on (the Ask and Capture shortcuts pick
+  // their own tab, and never come through here)
+  pickTab.current = () => {
     // a conversation still being read keeps its place
-    if (tab === "ask" && (ask.turns.length > 0 || ask.streaming)) return;
+    if (tab === "ask" && (ask.turns.length > 0 || ask.streaming)) return null;
     // a recording is there to be stopped
-    if (cap.rec.active && tabs.includes("capture")) return setTab("capture");
-    if (cfg.defaultTab !== "auto" && tabs.includes(cfg.defaultTab)) return setTab(cfg.defaultTab);
+    if (cap.rec.active && tabs.includes("capture")) return "capture";
+    if (cfg.defaultTab !== "auto" && tabs.includes(cfg.defaultTab)) return cfg.defaultTab;
     const wanted: Tab[] = [
       ...(track.media?.playing ? (["media"] as const) : []),
       ...(radio.on ? (["radio"] as const) : []),
@@ -493,10 +545,11 @@ export default function Island() {
       ...(track.media?.title ? (["media"] as const) : []),
       "today",
     ];
-    setTab(wanted.find((t) => tabs.includes(t)) ?? tabs[0]);
-    // only on open
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expanded]);
+    return wanted.find((t) => tabs.includes(t)) ?? tabs[0];
+  };
+
+  // the first open is drawn once out of sight beforehand, so it is as smooth as the rest
+  const warming = useWarmUp(expanded);
 
   /* ------------------------------------------------------------------ mode */
   const hidden = fullscreen && cfg.hideInFullscreen && !expanded;
@@ -536,8 +589,9 @@ export default function Island() {
     mode === "idle" ||
     (cfg.lookWhen !== "rest" && ACTIVITY_MODES.has(mode)) ||
     (cfg.lookWhen === "always" && mode === "expanded");
+  // even, like every other width, so a centred island sits on whole pixels at rest too
   const extra =
-    compact && (camOn || micOn || micOff) ? (camOn ? DOT_W : 0) + (micOn ? DOT_W : 0) + (micOff ? OFF_W : 0) + 4 : 0;
+    compact && (camOn || micOn || micOff) ? even((camOn ? DOT_W : 0) + (micOn ? DOT_W : 0) + (micOff ? OFF_W : 0) + 4) : 0;
   const base =
     mode === "tucked" && hover
       ? TUCKED_HOVER
@@ -565,7 +619,7 @@ export default function Island() {
   const askSize = useAskSize();
   const chatting = mode === "expanded" && tab === "ask" && (ask.turns.length > 0 || ask.streaming);
   const askMax: Size = { w: room.w - ISLAND_SIDE_PAD * 2, h: room.h - top - BOTTOM_ROOM };
-  const chatW = Math.min(askSize.size.w, askMax.w);
+  const chatW = even(Math.min(askSize.size.w, askMax.w) - 1);
   const chatH = Math.min(askSize.size.h, askMax.h);
   const shape = useMemo<Shape>(
     () => (chatting ? { w: chatW, h: chatH, r: base.r } : { w: base.w + extra, h: base.h, r: base.r }),
@@ -584,6 +638,8 @@ export default function Island() {
   // the island and its bubble are placed as a pair on the chosen side
   const pairW = shape.w + (bubble ? BUBBLE_GAP + BUBBLE : 0);
   const x = leftOf(cfg.align, pairW, room.w);
+  // the island's box, for the shape and the parts that ride its spring with it
+  const box = snappedBox(cfg.align, x, shape.w, shape.h, 1 / (scale * (window.devicePixelRatio || 1)));
 
   /* ------------------------------------------------------ native hit area */
   const shapeRef = useRef<HTMLDivElement>(null);
@@ -600,49 +656,50 @@ export default function Island() {
     [cfg.temperatureUnit],
   );
 
+  // only built while something is going to draw the open island
+  const openProps = (forTab: Tab): ExpandedProps => ({
+    tab: forTab,
+    tabs,
+    setTab,
+    onTuck: () => setTucked(true),
+    now,
+    h24: cfg.clock24h,
+    track,
+    lyrics,
+    calm: cfg.reduceMotion,
+    radio,
+    focus,
+    battery,
+    system,
+    net,
+    weather,
+    temp,
+    volume,
+    privacy,
+    capture: {
+      view: captureView,
+      setView: setCaptureView,
+      cap,
+      mic,
+      options: cfg.capture,
+      keys: cfg.captureKeys,
+      now,
+      onOptions,
+      onFocusChange: onAskFocus,
+    },
+    ai,
+    ask,
+    askSignal,
+    onAskFocus,
+    onClose: closeAsk,
+    onReadScreen: () => void readScreen(true),
+  });
+
   let content: ReactNode;
   let key: string = mode;
   switch (mode) {
     case "expanded":
-      content = (
-        <Expanded
-          tab={tab}
-          tabs={tabs}
-          setTab={setTab}
-          onTuck={() => setTucked(true)}
-          now={now}
-          h24={cfg.clock24h}
-          track={track}
-          lyrics={lyrics}
-          calm={cfg.reduceMotion}
-          radio={radio}
-          focus={focus}
-          battery={battery}
-          system={system}
-          net={net}
-          weather={weather}
-          temp={temp}
-          volume={volume}
-          privacy={privacy}
-          capture={{
-            view: captureView,
-            setView: setCaptureView,
-            cap,
-            mic,
-            options: cfg.capture,
-            keys: cfg.captureKeys,
-            now,
-            onOptions,
-            onFocusChange: onAskFocus,
-          }}
-          ai={ai}
-          ask={ask}
-          askSignal={askSignal}
-          onAskFocus={onAskFocus}
-          onClose={closeAsk}
-          onReadScreen={() => void readScreen(true)}
-        />
-      );
+      content = <Expanded {...openProps(tab)} />;
       break;
     case "volume":
       content = <VolumeHud v={volume.vol} />;
@@ -711,7 +768,8 @@ export default function Island() {
   // tucked, or as a notch, it hangs from the top edge: square on top, round underneath
   const corner = mode === "tucked" || notch ? 0 : radius;
   const lift = mode === "tucked" && !notch ? `translateY(${-top}px)` : hidden ? "translateY(-56px) scale(0.7)" : "none";
-  const moves = `width ${transition}, height ${transition}, left ${transition}, transform ${transition}`;
+  // the spring drives the snapped box's two properties rather than left and width; see snappedBox
+  const moves = `--iw ${transition}, --ia ${transition}, --ih ${transition}, transform ${transition}`;
 
   return (
     <div
@@ -741,9 +799,7 @@ export default function Island() {
             className="island-backing"
             style={{
               top,
-              left: x,
-              width: shape.w,
-              height: shape.h,
+              ...box,
               borderRadius: `${corner}px ${corner}px ${radius}px ${radius}px`,
               transition: `${moves}, border-radius ${transition}, opacity 260ms ease`,
               transform: lift,
@@ -753,9 +809,9 @@ export default function Island() {
             ref={earsRef}
             className="island-ears"
             style={{
-              left: x,
-              width: shape.w,
-              height: ear,
+              ...box,
+              // the flared corners are as tall as the flare, on the same spring
+              ["--ih" as string]: `${ear}px`,
               transition: `${moves}, opacity 260ms ease`,
               transform: lift,
             }}
@@ -771,9 +827,7 @@ export default function Island() {
         className="island-shape"
         style={{
           top,
-          left: x,
-          width: shape.w,
-          height: shape.h,
+          ...box,
           borderRadius: `${corner}px ${corner}px ${radius}px ${radius}px`,
           transition: `${moves}, border-radius ${transition}, opacity 260ms ease, box-shadow 400ms ease`,
           transform: lift,
@@ -791,9 +845,28 @@ export default function Island() {
         }}
         onWheel={onWheel}
       >
-        {/* under the content, so the clock always reads over the scene */}
-        <RestEffect effect={cfg.effect} on={look} />
-        <Crossfade k={key} w={shape.w - extra} h={shape.h} shift={-extra / 2}>
+        <Crossfade
+          k={key}
+          w={shape.w - extra}
+          h={shape.h}
+          full={shape.w}
+          align={cfg.align}
+          // each view carries its own copy of the scene, laid out at its size, so
+          // the scene comes and goes with the view instead of riding the spring
+          backdrop={
+            <RestEffect
+              // a new size (another tab) is a new scene, faded in, rather than
+              // the old one's lights jumping to where the new size puts them;
+              // a chat being dragged bigger keeps its scene and stretches it
+              key={chatting ? "chat" : `${shape.w}x${shape.h}`}
+              effect={cfg.effect}
+              on={look}
+              w={shape.w}
+              h={shape.h}
+              radius={`${corner}px ${corner}px ${radius}px ${radius}px`}
+            />
+          }
+        >
           {content}
         </Crossfade>
         {extra > 0 && <PrivacyDots camera={camOn} mic={micOn} off={micOff} />}
@@ -820,9 +893,7 @@ export default function Island() {
           aria-hidden
           style={{
             top,
-            left: x,
-            width: shape.w,
-            height: shape.h,
+            ...box,
             borderRadius: `${corner}px ${corner}px ${radius}px ${radius}px`,
             transition: `${moves}, border-radius ${transition}, opacity 320ms ease`,
             transform: lift,
@@ -851,6 +922,18 @@ export default function Island() {
         {focus.active && <TimerBubble focus={focus} />}
       </div>
 
+      {warming && (
+        // laid out at the open size but never painted, and gone a frame later
+        <div
+          className="island-warm"
+          aria-hidden
+          inert
+          style={{ width: SHAPES.expanded.w, height: SHAPES.expanded.h }}
+        >
+          <Expanded {...openProps(warmTab(pickTab.current() ?? tab))} />
+        </div>
+      )}
+
       {simulate && import.meta.env.DEV && (
         <DevPanel push={push} simulate={simulate} nudge={volume.nudge} openAsk={openAsk} tuck={() => setTucked(!tucked)} readImage={readImage} cap={cap} />
       )}
@@ -862,20 +945,25 @@ export default function Island() {
 
 /**
  * Keeps the outgoing view for a moment so it can fade while the new one fades
- * in. Each layer is laid out at its own target size and centred, so content
- * never reflows while the shape morphs around it — the shape reveals it.
+ * in. Each layer is laid out at its own target size and pinned where the
+ * shape is heading (see pinnedLeft), so content never reflows or moves while
+ * the shape morphs around it — the shape reveals it.
  */
-function Crossfade({ k, w, h, shift = 0, children }: {
+function Crossfade({ k, w, h, full, align, backdrop, children }: {
   k: string;
+  /** the view's width: the shape's, less room for the privacy dots on its end */
   w: number;
   h: number;
-  /** horizontal offset from centre, to leave room for the privacy dots */
-  shift?: number;
+  /** the whole width the shape is heading for */
+  full: number;
+  align: IslandAlign;
+  /** drawn under the view, across the whole shape */
+  backdrop?: ReactNode;
   children: ReactNode;
 }) {
-  type Layer = { k: string; node: ReactNode; w: number; h: number; shift: number };
+  type Layer = { k: string; node: ReactNode; backdrop: ReactNode; w: number; h: number; full: number };
   const [leaving, setLeaving] = useState<Layer[]>([]);
-  const prev = useRef<Layer>({ k, node: children, w, h, shift });
+  const prev = useRef<Layer>({ k, node: children, backdrop, w, h, full });
 
   useLayoutEffect(() => {
     if (prev.current.k === k) return;
@@ -885,7 +973,7 @@ function Crossfade({ k, w, h, shift = 0, children }: {
     setTimeout(() => setLeaving((l) => l.filter((x) => x !== old)), 160);
   }, [k]);
   useLayoutEffect(() => {
-    prev.current = { k, node: children, w, h, shift };
+    prev.current = { k, node: children, backdrop, w, h, full };
   });
 
   return (
@@ -894,17 +982,69 @@ function Crossfade({ k, w, h, shift = 0, children }: {
         <div
           key={l.k}
           className="island-layer is-leaving"
-          style={{ width: l.w, height: l.h, marginLeft: l.shift }}
+          style={{ width: l.w, height: l.h, left: pinnedLeft(align, l.full) }}
           aria-hidden
         >
+          {l.backdrop}
           {l.node}
         </div>
       ))}
-      <div key={k} className="island-layer is-entering" style={{ width: w, height: h, marginLeft: shift }}>
+      <div key={k} className="island-layer is-entering" style={{ width: w, height: h, left: pinnedLeft(align, full) }}>
+        {backdrop}
         {children}
       </div>
     </>
   );
+}
+
+/* ====================================================================== */
+
+/** Long enough after start-up for the feeds to have landed, so the right tab is warmed. */
+const WARM_AFTER_MS = 1500;
+/** Tabs that are safe to draw unseen: nothing in them takes the focus, polls or plays. */
+const WARM_SAFE: ReadonlySet<Tab> = new Set(["media", "focus", "system", "today"]);
+const warmTab = (t: Tab): Tab => (WARM_SAFE.has(t) ? t : "today");
+
+/**
+ * The first time the open island is drawn costs more than any time after:
+ * its code runs for the first time, its styles are matched for the first
+ * time and the date formats are built. Paid on the way open, that shows as a
+ * stutter at the start of the spring. So once the page has settled, the open
+ * island is drawn once out of sight and taken away again, and the panels that
+ * load on demand are fetched. Skipped if the island has already been opened.
+ */
+function useWarmUp(expanded: boolean) {
+  const [warming, setWarming] = useState(false);
+  const done = useRef(false);
+  if (expanded) done.current = true;
+
+  useEffect(() => {
+    let gone = false;
+    const warm = () => {
+      if (gone) return;
+      preloadPanels();
+      if (!done.current) setWarming(true);
+    };
+    // when the page has a moment to spare, but not later than a second after that
+    const t = setTimeout(
+      () => (typeof requestIdleCallback === "function" ? requestIdleCallback(warm, { timeout: 1000 }) : warm()),
+      WARM_AFTER_MS,
+    );
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
+  }, []);
+
+  // one frame is enough: it has been laid out by then
+  useEffect(() => {
+    if (!warming) return;
+    done.current = true;
+    const f = requestAnimationFrame(() => setWarming(false));
+    return () => cancelAnimationFrame(f);
+  }, [warming]);
+
+  return warming && !expanded;
 }
 
 /* ====================================================================== */

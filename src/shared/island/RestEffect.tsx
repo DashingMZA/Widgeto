@@ -51,10 +51,26 @@ function particles(effect: keyof typeof COUNT) {
  * lower edge, rain with ripples, an ocean, embers or fireflies. Drawn behind
  * the island's content and clipped by its shape; styles in island-rest.css.
  */
-export const RestEffect = memo(function RestEffect({ effect, on }: { effect: IslandEffect; on: boolean }) {
+export const RestEffect = memo(function RestEffect({ effect, on, w, h, radius }: {
+  effect: IslandEffect;
+  on: boolean;
+  /**
+   * The size the island is heading for. Given, the scene is laid out at that
+   * size once, from the top left of whatever holds it, and the morphing shape
+   * only reveals it, the way the island's views are; left out, it fills the
+   * island as it is. Filling a shape that is still moving, everything placed
+   * by a share of its size rides the spring: a firefly a third of the way
+   * down is dragged down as the island opens and bounces as it settles.
+   */
+  w?: number;
+  h?: number;
+  radius?: string;
+}) {
   if (effect === "none") return null;
+  const box: CSSProperties | undefined =
+    w === undefined ? undefined : { inset: "auto", top: 0, left: 0, width: w, height: h, borderRadius: radius };
   return (
-    <div className="island-fx" data-fx={effect} data-on={on || undefined} aria-hidden>
+    <div className="island-fx" data-fx={effect} data-on={on || undefined} style={box} aria-hidden>
       {effect === "ocean" ? (
         <>
           <s />

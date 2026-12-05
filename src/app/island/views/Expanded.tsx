@@ -27,9 +27,19 @@ import { getLang, isRtl } from "@/shared/i18n/locale";
 import { conditionLabel } from "@/shared/i18n/weather";
 import { digits, useT } from "../i18n";
 
-// opened now and then, so they are fetched when they first are
-const CapturePanel = lazy(() => import("./CapturePanel"));
-const MixerPanel = lazy(() => import("./MixerPanel"));
+// opened now and then, so they are not part of the island's own start-up;
+// fetched once it has settled (see preloadPanels), so the first open of
+// either tab does not wait on the download and pop in late
+const loadCapture = () => import("./CapturePanel");
+const loadMixer = () => import("./MixerPanel");
+const CapturePanel = lazy(loadCapture);
+const MixerPanel = lazy(loadMixer);
+
+/** Fetch the panels that load on demand ahead of time; safe to call more than once. */
+export function preloadPanels() {
+  void loadCapture().catch(() => {});
+  void loadMixer().catch(() => {});
+}
 
 export type Tab = IslandTab;
 
@@ -89,6 +99,12 @@ export function Expanded(p: ExpandedProps) {
   const i = tabs.findIndex((x) => x.id === p.tab);
   // the strip runs the other way in Persian, and so must the thumb under it
   const dir = isRtl(getLang()) ? -1 : 1;
+  // The panel it opens on arrives with the island itself, which already fades
+  // and sharpens in; a second blur inside that one would only double the work
+  // of the opening frames. Panels switched to afterwards slide in on their own.
+  const [openedOn] = useState(p.tab);
+  const [switched, setSwitched] = useState(false);
+  if (!switched && p.tab !== openedOn) setSwitched(true);
   return (
     <div className="flex h-full flex-col px-4 pt-3 pb-4">
       <header className="flex h-7 shrink-0 items-center justify-between">
@@ -143,7 +159,7 @@ export function Expanded(p: ExpandedProps) {
         </span>
       </header>
 
-      <div key={p.tab} className="island-panel min-h-0 flex-1 pt-3">
+      <div key={p.tab} className={`island-panel min-h-0 flex-1 pt-3 ${switched ? "" : "is-first"}`}>
         {p.tab === "media" && <MediaPanel track={p.track} lyrics={p.lyrics} calm={p.calm} now={p.now} volume={p.volume} />}
         {p.tab === "radio" && <RadioPanel radio={p.radio} onFocusChange={p.onAskFocus} />}
         {p.tab === "focus" && <FocusPanel focus={p.focus} />}
