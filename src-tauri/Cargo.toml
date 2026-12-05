@@ -1,6 +1,6 @@
 [package]
 name = "widgeto"
-version = "0.6.0"
+version = "0.7.0"
 description = "Desktop widgets, always on your screen"
 license = "MIT"
 repository = "https://github.com/mxqius/widgeto"
