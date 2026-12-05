@@ -520,12 +520,46 @@ const TABS: { id: Tab; icon: typeof Music2; label: string }[] = [
   { id: "today", icon: Calendar, label: "Today" },
 ];
 
+/**
+ * Scrolling over the tab strip walks along it, one tab a notch, as in the
+ * app. The page scrolls smoothly on the wheel too, so the strip keeps the
+ * wheel to itself: a native listener that may cancel it, and Lenis told to
+ * leave it alone.
+ */
+function useTabWheel(api: IslandApi) {
+  const ref = useRef<HTMLDivElement>(null);
+  const tab = useRef(api.s.tab);
+  tab.current = api.s.tab;
+  const set = api.set;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let acc = 0;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.sign(delta) !== Math.sign(acc)) acc = 0;
+      acc += delta;
+      if (Math.abs(acc) < 40) return;
+      const i = TABS.findIndex((x) => x.id === tab.current);
+      const next = TABS[Math.min(TABS.length - 1, Math.max(0, i + (acc > 0 ? 1 : -1)))];
+      acc = 0;
+      if (next && next.id !== tab.current) set({ tab: next.id });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [set]);
+  return ref;
+}
+
 function ExpandedView({ api }: { api: IslandApi }) {
   const { s, set } = api;
   const now = useNow(1000);
+  const tabWheel = useTabWheel(api);
   return (
     <div className="flex h-full flex-col px-4 pt-3 pb-4">
       <div className="flex items-center gap-1">
+        <div ref={tabWheel} data-lenis-prevent className="flex items-center gap-1">
         {TABS.map(({ id, icon: Icon, label }) => (
           <button
             key={id}
@@ -540,6 +574,7 @@ function ExpandedView({ api }: { api: IslandApi }) {
             <Icon size={14} />
           </button>
         ))}
+        </div>
         <span className="ml-auto text-[11.5px] font-medium text-white/50">
           {now.toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric" })}
         </span>
