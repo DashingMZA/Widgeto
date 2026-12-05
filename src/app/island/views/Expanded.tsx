@@ -3,7 +3,7 @@ import {
   Music, Pause, Play, Radio, Repeat, Repeat1, RotateCcw, ScanText, Shuffle, SkipBack, SkipForward, SlidersVertical,
   Sparkles, SquareDashedMousePointer, Timer,
 } from "lucide-react";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import type { BatteryStats, NetStats, SystemStats, Weather } from "@/shared/ipc/commands";
 import type { Privacy } from "@/shared/island/protocol";
 import { ampm, appLabel, bytesPerSec, clock, mmss } from "../lib/format";
@@ -105,10 +105,15 @@ export function Expanded(p: ExpandedProps) {
   const [openedOn] = useState(p.tab);
   const [switched, setSwitched] = useState(false);
   if (!switched && p.tab !== openedOn) setSwitched(true);
+  // scrolling over the tab strip walks along it, one tab a notch
+  const onTabWheel = useWheelSteps((step) => {
+    const next = tabs[Math.min(tabs.length - 1, Math.max(0, i + step))];
+    if (next && next.id !== p.tab) p.setTab(next.id);
+  });
   return (
     <div className="flex h-full flex-col px-4 pt-3 pb-4">
       <header className="flex h-7 shrink-0 items-center justify-between">
-        <nav className="relative flex gap-1" role="tablist">
+        <nav className="relative flex gap-1" role="tablist" onWheel={onTabWheel}>
           <span className="island-tab-thumb" style={{ transform: `translateX(${dir * i * 36}px)` }} />
           {tabs.map(({ id, icon: I, label }) => (
             <button
@@ -183,6 +188,29 @@ export function Expanded(p: ExpandedProps) {
       </div>
     </div>
   );
+}
+
+/** How far the wheel has to turn for one step: one notch of a mouse wheel. */
+const WHEEL_NOTCH = 40;
+
+/**
+ * A wheel handler that turns scrolling into whole steps, +1 down (or right)
+ * and -1 up (or left). A mouse wheel gives one step a notch; a touchpad's
+ * stream of small deltas adds up to the same, and turning back starts afresh.
+ * The wheel is kept here, so the island's own wheel (the volume) never hears it.
+ */
+function useWheelSteps(onStep: (step: 1 | -1) => void) {
+  const acc = useRef(0);
+  return (e: React.WheelEvent) => {
+    e.stopPropagation();
+    // whichever way it mostly went; a sideways scroll counts too
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.sign(delta) !== Math.sign(acc.current)) acc.current = 0;
+    acc.current += delta;
+    if (Math.abs(acc.current) < WHEEL_NOTCH) return;
+    onStep(acc.current > 0 ? 1 : -1);
+    acc.current = 0;
+  };
 }
 
 /* ---------------------------------------------------------------- media */
