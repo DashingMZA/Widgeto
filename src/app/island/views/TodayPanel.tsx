@@ -1,4 +1,7 @@
-import { AlarmClock, BatteryCharging, BatteryMedium, ChevronDown, Droplets, MapPin, Sunrise, Sunset, X } from "lucide-react";
+import {
+  AlarmClock, BatteryCharging, BatteryMedium, ChevronDown, CloudOff, Droplets, MapPin, MapPinOff, RotateCw, Sunrise, Sunset,
+  WifiOff, X,
+} from "lucide-react";
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import type { BatteryStats, Weather } from "@/shared/ipc/commands";
 import type { Reminder } from "@/shared/widgets/inbox";
@@ -6,6 +9,7 @@ import { whenLabel } from "@/shared/reminders/label";
 import { fmtDate } from "@/shared/i18n/format";
 import { conditionLabel } from "@/shared/i18n/weather";
 import { moonAge, moonPhase, type MoonPhase, type Sky } from "@/shared/weather/sky";
+import { since, type WeatherProblem } from "@/shared/weather/problem";
 import { clock } from "../lib/format";
 import { WeatherGlyph } from "./glyphs";
 import { digits, useT } from "../i18n";
@@ -43,6 +47,7 @@ const CHROME = 68; // the tab strip and the panel's padding
 const GAP = 10;
 const HEAD = 24;
 const CARD = 150;
+const NOTICE = 72;
 const DAYS_ROW = 78;
 const LIST_HEAD = 20;
 const ROW = 26;
@@ -55,16 +60,36 @@ export const remindersToday = (list: Reminder[], now: number) => {
   return list.filter((r) => r.at < end);
 };
 
+/** How the weather is doing, beyond the reading itself. */
+export interface WeatherStatus {
+  /** why there is nothing to show */
+  problem: WeatherProblem | null;
+  /** when what is shown was fetched, if nothing newer could be had */
+  behind: number | null;
+  online: boolean;
+  retrying: boolean;
+  retry: () => void;
+}
+
 export interface TodayFacts {
   weather: boolean;
+  /** there is no weather, and a card says why */
+  notice: boolean;
   /** the days ahead are opened and there are some */
   days: boolean;
   reminders: number;
 }
 
-export function todayFacts(weather: Weather | undefined, reminders: Reminder[], now: number, more: boolean): TodayFacts {
+export function todayFacts(
+  weather: Weather | undefined,
+  reminders: Reminder[],
+  now: number,
+  more: boolean,
+  problem: WeatherProblem | null = null,
+): TodayFacts {
   return {
     weather: !!weather,
+    notice: !weather && !!problem,
     days: more && splitForecast(weather, new Date(now)).ahead.length > 0,
     // with the days ahead open, the reminders for them come along
     reminders: (more ? reminders : remindersToday(reminders, now)).length,
@@ -79,6 +104,7 @@ export function todayHeight(f: TodayFacts): number {
     CHROME +
       HEAD +
       (f.weather ? GAP + CARD : 0) +
+      (f.notice ? GAP + NOTICE : 0) +
       (f.days ? GAP + DAYS_ROW : 0) +
       (shown ? GAP + LIST_HEAD + shown * ROW + (f.reminders > shown ? MORE : 0) : 0),
   );
@@ -88,6 +114,7 @@ export interface TodayPanelProps {
   now: Date;
   h24: boolean;
   weather?: Weather;
+  status: WeatherStatus;
   sky: Sky;
   calm: boolean;
   temp: (c: number) => string;
@@ -142,10 +169,12 @@ export function TodayPanel(p: TodayPanelProps) {
   return (
     <div className="flex h-full flex-col" style={{ gap: GAP }}>
       {weather ? (
-        <SkyCard weather={weather} sky={p.sky} now={now.getTime()} h24={h24} calm={p.calm} temp={temp} head={head} last={last} />
+        <SkyCard weather={weather} status={p.status} sky={p.sky} now={now.getTime()} h24={h24} calm={p.calm} temp={temp} head={head} last={last} />
       ) : (
         head
       )}
+
+      {!weather && p.status.problem && <WeatherNotice problem={p.status.problem} status={p.status} />}
 
       {p.more && days.length > 0 && (
         <div className="island-fc grid shrink-0 grid-cols-4" style={{ height: DAYS_ROW }}>
@@ -212,6 +241,39 @@ export function TodayPanel(p: TodayPanelProps) {
   );
 }
 
+/** In the sky's place when there is no weather: what is wrong, and what to do. */
+function WeatherNotice({ problem, status }: { problem: WeatherProblem; status: WeatherStatus }) {
+  const t = useT();
+  const Glyph = problem === "offline" ? WifiOff : problem === "place" ? MapPinOff : CloudOff;
+  const title =
+    problem === "offline" ? t("You’re offline") : problem === "place" ? t("City not found") : t("Weather unavailable");
+  const body =
+    problem === "offline"
+      ? t("Weather returns when you’re back online.")
+      : problem === "place"
+        ? t("Check the spelling or pick another city.")
+        : t("Check your internet, VPN or proxy.");
+
+  return (
+    <div className="island-wx-notice" style={{ height: NOTICE }}>
+      <span className="island-wx-badge" aria-hidden>
+        <Glyph size={18} />
+      </span>
+      <div role="status" className="min-w-0 flex-1">
+        <div className="text-[13px] font-bold text-white">{title}</div>
+        <div className="mt-0.5 text-[11px] leading-snug font-semibold text-white/50">{body}</div>
+      </div>
+      {/* asking again cannot find a city that is not there */}
+      {problem !== "place" && (
+        <button type="button" className="island-wx-retry" disabled={status.retrying} onClick={status.retry}>
+          <RotateCw size={11} className={status.retrying ? "animate-spin" : undefined} />
+          {status.retrying ? t("Trying…") : t("Try again")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------- the sky -- */
 
 /** The open island's width: the sky runs from one side of it to the other. */
@@ -271,8 +333,9 @@ function moonName(t: T, p: MoonPhase) {
  * hours go by; rain and snow fall across it. On it: the date, what the hour
  * is called, the weather in a word, the temperature, and the day's details.
  */
-function SkyCard({ weather: w, sky, now, h24, calm, temp, head, last }: {
+function SkyCard({ weather: w, status, sky, now, h24, calm, temp, head, last }: {
   weather: Weather;
+  status: WeatherStatus;
   sky: Sky;
   now: number;
   h24: boolean;
@@ -323,6 +386,10 @@ function SkyCard({ weather: w, sky, now, h24, calm, temp, head, last }: {
       : night && clearish
         ? moonName(t, moonPhase(age))
         : conditionLabel(w.condition);
+  // said after it when the reading is an old one
+  const ago = status.behind == null ? null : since(status.behind, now);
+  const when = ago && (ago.unit === "min" ? t("{n} min ago", { n: ago.n }) : t("{n} h ago", { n: ago.n }));
+  const stale = when && (status.online ? t("Updated {ago}", { ago: when }) : t("Offline · {ago}", { ago: when }));
 
   // it rises from the horizon to where it is as the sky first shows
   const k = useIntro(1300, calm);
@@ -377,7 +444,10 @@ function SkyCard({ weather: w, sky, now, h24, calm, temp, head, last }: {
         <div className="flex items-start justify-between gap-3">
           <div className="island-sky-rise min-w-0" style={rise2(70)}>
             <div className="text-[18px] leading-tight font-bold tracking-tight">{title}</div>
-            <div className="mt-0.5 truncate text-[11.5px] font-semibold opacity-75">{subtitle}</div>
+            <div className="mt-0.5 truncate text-[11.5px] font-semibold opacity-75">
+              {subtitle}
+              {stale && ` · ${stale}`}
+            </div>
           </div>
           <div className="island-sky-rise shrink-0 text-end" style={rise2(120)}>
             <div className="text-[26px] leading-none font-semibold tracking-tight tabular-nums">{temp(w.tempC)}</div>

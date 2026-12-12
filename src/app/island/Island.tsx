@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   fetchBattery, fetchNet, fetchSystem, fetchWeather, fetchWhereami,
-  type BatteryStats,
+  type BatteryStats, type Source, type Weather,
 } from "@/shared/ipc/commands";
 import type { Mic } from "@/shared/ipc/capture";
 import {
@@ -30,7 +30,7 @@ import { Toast } from "./views/Toast";
 import { TuckHandle } from "./views/TuckHandle";
 import { Expanded, preloadPanels, TAB_ORDER, tabMenuHeight, type ExpandedProps, type Tab } from "./views/Expanded";
 import { ResizeHandles, useAskSize, type Size } from "./views/ResizeHandles";
-import { todayFacts, todayHeight } from "./views/TodayPanel";
+import { todayFacts, todayHeight, type WeatherStatus } from "./views/TodayPanel";
 import { digits, t, useT } from "./i18n";
 import { fmtNumber } from "@/shared/i18n/format";
 import { getLang, isRtl } from "@/shared/i18n/locale";
@@ -42,8 +42,13 @@ import { useDuration } from "./views/TimersPanel";
 import { SAMPLE_DROP, useWorkbench } from "./data/useWorkbench";
 import { RestEffect } from "@/shared/island/RestEffect";
 import { sceneOf, skyAt } from "@/shared/weather/sky";
+import { weatherProblem } from "@/shared/weather/problem";
+import { useOnline } from "@/shared/lib/useOnline";
 
 type Mode = "hidden" | "tucked" | "idle" | "media" | "timer" | "rec" | "volume" | "toast" | "expanded";
+/** A reading, with what the island needs to say how old it is. */
+type IslandWeather = Weather & { fetchedAt?: number; source?: Source };
+
 /** What counts as an activity for the glow and the scene: everything shown in the closed island but rest. */
 const ACTIVITY_MODES: ReadonlySet<Mode> = new Set(["media", "timer", "rec", "volume", "toast"]);
 
@@ -483,19 +488,43 @@ export default function Island() {
   const at = cfg.weatherAt;
   const here = cfg.weatherHere;
   const weatherFn = useCallback(async () => {
-    if (!here) return fetchWeather(place ?? "", at?.lat, at?.lon);
-    const me = await fetchWhereami();
-    if (me.lat == null || me.lon == null) throw new Error("no location");
-    return fetchWeather(me.city ?? "", me.lat, me.lon);
+    const read = async () => {
+      if (!here) return fetchWeather(place ?? "", at?.lat, at?.lon);
+      const me = await fetchWhereami();
+      if (me.lat == null || me.lon == null) throw new Error("no location");
+      return fetchWeather(me.city ?? "", me.lat, me.lon);
+    };
+    const w = await read();
+    return { ...w, fetchedAt: Date.now() - w.age * 1000 };
   }, [here, place, at?.lat, at?.lon]);
-  const { data: weatherRaw } = usePoll(
+  const weatherWanted = here || !!place;
+  const wx = usePoll<IslandWeather>(
     weatherFn,
     15 * 60_000,
-    live && (here || !!place),
+    live && weatherWanted,
     live ? undefined : SAMPLE_WEATHER,
     here ? "here" : at ? `${place}@${at.lat},${at.lon}` : place,
+    60_000,
   );
-  const weather = live && !here && !place ? undefined : weatherRaw;
+  const weather = live && !weatherWanted ? undefined : wx.data;
+  // ask again as soon as the network is back
+  const online = useOnline();
+  const wasOnline = useRef(online);
+  const retryWeather = wx.refresh;
+  useEffect(() => {
+    if (online && !wasOnline.current) retryWeather();
+    wasOnline.current = online;
+  }, [online, retryWeather]);
+  const weatherStatus: WeatherStatus = {
+    problem: live && weatherWanted && wx.error ? weatherProblem(wx.error, online) : null,
+    behind:
+      live && weather?.fetchedAt != null && (!online || !!wx.error || weather.source === "stale")
+        ? weather.fetchedAt
+        : null,
+    online,
+    retrying: wx.retrying,
+    retry: retryWeather,
+  };
 
   // tucked, pop-outs wait (and go stale) instead of covering the top of the screen
   // a reminder or a finished timer comes out of the tuck to be seen; behind a
@@ -891,7 +920,7 @@ export default function Island() {
   const top = notch ? 0 : cfg.top;
 
   // Today grows with its forecast and reminders, up to the room the window has
-  const todayH = todayHeight(todayFacts(weather, reminders.list, now, todayMore));
+  const todayH = todayHeight(todayFacts(weather, reminders.list, now, todayMore, weatherStatus.problem));
   const todayShape = useMemo<Shape>(
     () => ({ w: WIDE, h: Math.min(Math.max(TODAY_MIN_H, todayH), room.h - top - BOTTOM_ROOM), r: 40 }),
     [todayH, room.h, top],
@@ -1016,6 +1045,7 @@ export default function Island() {
     system,
     net,
     weather,
+    weatherStatus,
     sky,
     todayMore,
     onTodayMore: setTodayMore,

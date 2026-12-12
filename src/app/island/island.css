@@ -1984,6 +1984,48 @@ body { user-select: none; cursor: default; }
 
 /* ------------------------------------------------------------- today -- */
 
+/* no weather to draw a sky from: a quiet card that says why */
+.island-wx-notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: linear-gradient(120deg, rgba(122, 150, 196, 0.2), rgba(255, 255, 255, 0.05));
+  animation: island-sky-rise 420ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+}
+.island-wx-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  color: #bfd2f5;
+  background: rgba(150, 178, 226, 0.18);
+}
+.island-wx-retry {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background 200ms ease, transform 160ms ease;
+}
+.island-wx-retry:hover { background: rgba(255, 255, 255, 0.2); }
+.island-wx-retry:active { transform: scale(0.95); }
+.island-wx-retry:disabled { opacity: 0.6; }
+[data-reduce] .island-wx-notice { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .island-wx-notice { animation: none; }
+}
+
 /* The sky, as part of the island: edge to edge, rising out of the island's
    black under the tabs and, with something under it, sinking back into it.
    Its colour follows the hour where the weather is (blue by day, amber at
@@ -1991,7 +2033,7 @@ body { user-select: none; cursor: default; }
 .island-sky {
   --top: #2b7bd4;
   --bottom: #7ab9ef;
-  --orb: #fde68a;
+  --orb: #fff0c2;
   --band: rgba(255, 255, 255, 0.34);
   --line: rgba(255, 255, 255, 0.85);
   position: relative;
@@ -2002,8 +2044,8 @@ body { user-select: none; cursor: default; }
 .island-sky[data-sky="dawn"] { --top: #5a5a9c; --bottom: #ec9563; --orb: #ffd29a; }
 .island-sky[data-sky="dusk"] { --top: #574f7e; --bottom: #ee8645; --orb: #ffc07a; }
 .island-sky[data-sky="night"] {
-  --top: #12141c;
-  --bottom: #05060a;
+  --top: #18203a;
+  --bottom: #070912;
   --orb: #e4e8ff;
   --band: rgba(255, 255, 255, 0.12);
   --line: rgba(255, 255, 255, 0.4);
@@ -2022,22 +2064,28 @@ body { user-select: none; cursor: default; }
 
 /* The sky's colour and art, faded in from the island's black at the top. At
    the bottom it either sinks back into the black (more follows) or runs to the
-   island's own rounded edge, darkening a touch so the details stay legible. */
+   island's own rounded edge, with a little light along the horizon. */
 .island-sky-bg {
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   background:
-    linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, 0.26)),
-    linear-gradient(180deg, var(--top), var(--bottom));
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 52px, #000 calc(100% - 34px), transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0, #000 52px, #000 calc(100% - 34px), transparent 100%);
+    radial-gradient(75% 55% at 50% 100%, color-mix(in srgb, var(--orb) 16%, transparent), transparent),
+    linear-gradient(180deg, transparent 62%, rgba(0, 0, 0, 0.14)),
+    linear-gradient(180deg, var(--top) 20px, var(--bottom));
+  /* eased, many small steps: a straight ramp from black shows an edge where
+     it ends */
+  --fade:
+    transparent 0, rgb(0 0 0 / 0.04) 8px, rgb(0 0 0 / 0.15) 18px, rgb(0 0 0 / 0.33) 29px,
+    rgb(0 0 0 / 0.55) 41px, rgb(0 0 0 / 0.76) 53px, rgb(0 0 0 / 0.91) 65px, rgb(0 0 0 / 0.98) 75px, #000 82px;
+  -webkit-mask-image: linear-gradient(180deg, var(--fade), #000 calc(100% - 40px), rgb(0 0 0 / 0.55) calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(180deg, var(--fade), #000 calc(100% - 40px), rgb(0 0 0 / 0.55) calc(100% - 18px), transparent 100%);
   animation: island-sky-in 520ms ease-out backwards;
 }
 .island-sky[data-last] .island-sky-bg {
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 52px);
-  mask-image: linear-gradient(180deg, transparent 0, #000 52px);
+  -webkit-mask-image: linear-gradient(180deg, var(--fade));
+  mask-image: linear-gradient(180deg, var(--fade));
 }
 @keyframes island-sky-in { from { opacity: 0; } }
 .island-sky-bg > svg { position: absolute; inset: 0; }
@@ -2070,7 +2118,7 @@ body { user-select: none; cursor: default; }
 /* each line rises into place a beat after the one above it */
 .island-sky-rise { animation: island-sky-rise 520ms cubic-bezier(0.2, 0.9, 0.25, 1) var(--d, 0ms) backwards; }
 @keyframes island-sky-rise { from { opacity: 0; transform: translateY(6px); } }
-/* the day's details, along the bottom middle: plain words, a dot between */
+/* the day's details, along the bottom middle: one quiet chip, a dot between */
 .island-sky-facts {
   display: flex;
   align-items: center;
@@ -2079,8 +2127,12 @@ body { user-select: none; cursor: default; }
   gap: 9px;
   max-width: 78%;
   margin-top: auto;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.16);
   overflow: hidden;
   white-space: nowrap;
+  text-shadow: none;
   font-size: 10.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;

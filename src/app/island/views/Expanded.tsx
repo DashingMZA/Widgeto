@@ -32,7 +32,7 @@ import { CAMERA_TONE, MIC_TONE } from "./glyphs";
 import { fmtDate } from "@/shared/i18n/format";
 import { getLang, isRtl } from "@/shared/i18n/locale";
 import type { Sky } from "@/shared/weather/sky";
-import { TodayPanel } from "./TodayPanel";
+import { TodayPanel, type WeatherStatus } from "./TodayPanel";
 import { digits, useT } from "../i18n";
 
 // opened now and then, so they are not part of the island's own start-up;
@@ -150,6 +150,7 @@ export interface ExpandedProps {
   system: SystemStats | undefined;
   net: NetStats | undefined;
   weather: Weather | undefined;
+  weatherStatus: WeatherStatus;
   /** where the sun is at the weather's place */
   sky: Sky;
   /** Today's days ahead, opened under its sky card */
@@ -404,6 +405,7 @@ export function Expanded(p: ExpandedProps) {
             now={d}
             h24={p.h24}
             weather={p.weather}
+            status={p.weatherStatus}
             sky={p.sky}
             calm={p.calm}
             temp={p.temp}
