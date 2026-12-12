@@ -9,7 +9,9 @@ export type ActivityIcon =
   // Bluetooth devices
   | "headphones" | "speaker" | "keyboard" | "mouse" | "gamepad" | "phone" | "bluetooth"
   // reminders and the Focus tab's own timers
-  | "reminder" | "alarm";
+  | "reminder" | "alarm"
+  // a countdown whose day has come
+  | "nowruz" | "birthday" | "date";
 
 /** A button on a pop-out. */
 export interface ActivityAction {

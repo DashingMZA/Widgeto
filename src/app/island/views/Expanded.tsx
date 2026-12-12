@@ -33,6 +33,7 @@ import { fmtDate } from "@/shared/i18n/format";
 import { getLang, isRtl } from "@/shared/i18n/locale";
 import type { Sky } from "@/shared/weather/sky";
 import { TodayPanel, type WeatherStatus } from "./TodayPanel";
+import type { Upcoming } from "@/shared/countdown/next";
 import { digits, useT } from "../i18n";
 
 // opened now and then, so they are not part of the island's own start-up;
@@ -174,6 +175,8 @@ export interface ExpandedProps {
   /** reminders still to come, soonest first */
   reminders: Reminder[];
   onCancelReminder: (id: string) => void;
+  /** what is being counted down to, soonest first */
+  countdowns: Upcoming[];
 }
 
 export function Expanded(p: ExpandedProps) {
@@ -411,6 +414,7 @@ export function Expanded(p: ExpandedProps) {
             battery={p.battery}
             reminders={p.reminders}
             onCancelReminder={p.onCancelReminder}
+            countdowns={p.countdowns}
             more={p.todayMore}
             onMore={p.onTodayMore}
           />

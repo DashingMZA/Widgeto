@@ -132,7 +132,12 @@ export const persistOptions: PersistOptions<AppState, Persisted> = {
     player: s.player,
   }),
 
-  /** Heal older/partial payloads so every kind exists exactly once. */
+  /**
+   * Heal older/partial payloads so every kind exists exactly once. A kind that
+   * arrived in an update starts off the desktop: seeds are open for a fresh
+   * install, where setup picks from them, and somebody who already arranged
+   * their desktop has not asked for a new tile in the middle of it.
+   */
   merge: (persisted, current) => {
     const p = (persisted ?? {}) as Persisted;
     const stored = new Map((p.widgets ?? []).map((w) => [w.kind, w]));
@@ -140,7 +145,10 @@ export const persistOptions: PersistOptions<AppState, Persisted> = {
       ...current,
       ...p,
       settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) },
-      widgets: current.widgets.map((base) => ({ ...base, ...(stored.get(base.kind) ?? {}) })),
+      widgets: current.widgets.map((base) => ({
+        ...base,
+        ...(stored.get(base.kind) ?? (stored.size ? { open: false } : {})),
+      })),
       profiles: [...BUILTIN_PROFILES, ...(p.profiles ?? []).filter((x) => !x.builtin)],
       radio: { ...DEFAULT_RADIO, ...(p.radio ?? {}) },
       player: { ...DEFAULT_PLAYER, ...(p.player ?? {}) },

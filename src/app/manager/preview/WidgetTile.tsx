@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from "react";
 import type { WidgetKind } from "@/shared/types/widget";
 import { configOf } from "@/shared/widgets/config";
+import { upcoming, waited } from "@/shared/countdown/next";
 import { lookOf } from "@/shared/widgets/kinds";
 import { digits } from "@/shared/i18n/format";
 import { cn } from "@/app/manager/ui";
@@ -358,4 +359,18 @@ const FACE: Record<WidgetKind, (p: FaceProps) => ReactNode> = {
       <Ticks y={56} h={28} value={0.82} />
     </>
   ),
+
+  countdown: ({ config }) => {
+    const next = upcoming(configOf("countdown", config), Date.now())[0];
+    return (
+      <>
+        <circle cx="17.5" cy="20" r="3.5" fill={ACCENT} />
+        <rect x="25" y="17.5" width="38" height="5" rx="2.5" opacity="0.8" />
+        <Text x={14} y={62} size={34}>{digits(next ? next.days : 30)}</Text>
+        <rect x="14" y="71" width="30" height="5" rx="2.5" opacity="0.4" />
+        <rect x="14" y="83" width="72" height="3" rx="1.5" opacity="0.18" />
+        <rect x="14" y="83" width={next ? Math.max(4, 72 * waited(next, Date.now())) : 40} height="3" rx="1.5" fill={ACCENT} />
+      </>
+    );
+  },
 };

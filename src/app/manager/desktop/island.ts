@@ -115,11 +115,18 @@ function islandWeather(
   return (picked && from(configOf("weather", weatherCfg))) || here;
 }
 
+/** The Countdown widget's dates, whether or not the widget itself is on the desktop. */
+function islandCountdown(countdownCfg: Record<string, unknown> | undefined): IslandConfig["countdown"] {
+  const { nowruz, dates, island } = configOf("countdown", countdownCfg);
+  return island ? { nowruz, dates } : null;
+}
+
 /** Everything the island page needs, from the manager's settings. */
 function islandConfig(
   st: Settings,
   weatherCfg: Record<string, unknown> | undefined,
   focusCfg: Record<string, unknown> | undefined,
+  countdownCfg: Record<string, unknown> | undefined,
 ): IslandConfig {
   const pomo = configOf("pomodoro", focusCfg);
   return {
@@ -155,6 +162,7 @@ function islandConfig(
     ...islandWeather(st, weatherCfg),
     musicSwitch: st.islandMusicSwitch,
     focus: { focusMin: pomo.focusMin, shortMin: pomo.shortMin, longMin: pomo.longMin },
+    countdown: islandCountdown(countdownCfg),
     capture: {
       shotFolder: st.shotFolder,
       videoFolder: st.videoFolder,
@@ -266,12 +274,13 @@ export function useIslandSync() {
   const enabled = settings.island && settings.onboarded;
   const weatherCfg = useApp((s) => s.widgets.find((w) => w.kind === "weather")?.config);
   const focusCfg = useApp((s) => s.widgets.find((w) => w.kind === "pomodoro")?.config);
+  const countdownCfg = useApp((s) => s.widgets.find((w) => w.kind === "countdown")?.config);
   // a monitor plugged in or out may move the island's home
   const screens = useApp((s) => s.areas.map((a) => `${a.name}@${a.x},${a.y},${a.w}`).join("|"));
 
   const cfg = useMemo(
-    () => islandConfig(settings, weatherCfg, focusCfg),
-    [settings, weatherCfg, focusCfg],
+    () => islandConfig(settings, weatherCfg, focusCfg, countdownCfg),
+    [settings, weatherCfg, focusCfg, countdownCfg],
   );
   // settings unrelated to the island change the object, not the payload
   const sig = JSON.stringify(cfg);

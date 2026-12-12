@@ -508,4 +508,5 @@ export default {
   "Offline · {ago}": "آفلاین · {ago}",
   "{n} min ago": "{n} دقیقه پیش",
   "{n} h ago": "{n} ساعت پیش",
+  "Counting down": "روزشمار",
 } as const;

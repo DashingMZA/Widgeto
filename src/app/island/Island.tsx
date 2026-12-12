@@ -37,6 +37,9 @@ import { getLang, isRtl } from "@/shared/i18n/locale";
 import { FOCUS_DONE_EVT, INBOX_EVT, type Reminder } from "@/shared/widgets/inbox";
 import { whenLabel } from "@/shared/reminders/label";
 import { useReminders } from "./data/useReminders";
+import { useCountdowns } from "./data/useCountdowns";
+import { newsOf } from "@/shared/countdown/label";
+import type { Upcoming } from "@/shared/countdown/next";
 import { leftOf as timeLeft, useTimers } from "./data/useTimers";
 import { useDuration } from "./views/TimersPanel";
 import { SAMPLE_DROP, useWorkbench } from "./data/useWorkbench";
@@ -48,6 +51,11 @@ import { useOnline } from "@/shared/lib/useOnline";
 type Mode = "hidden" | "tucked" | "idle" | "media" | "timer" | "rec" | "volume" | "toast" | "expanded";
 /** A reading, with what the island needs to say how old it is. */
 type IslandWeather = Weather & { fetchedAt?: number; source?: Source };
+
+/** A countdown's colour on its day: the green of sabzeh, the pink of a cake. */
+const COUNT_TONE = { nowruz: "#4ade80", birthday: "#f472b6", date: "var(--accent)" } as const;
+/** The year turned within this long ago: near enough to chime for. */
+const NOWRUZ_CHIME_MS = 2 * 60_000;
 
 /** What counts as an activity for the glow and the scene: everything shown in the closed island but rest. */
 const ACTIVITY_MODES: ReadonlySet<Mode> = new Set(["media", "timer", "rec", "volume", "toast"]);
@@ -799,6 +807,18 @@ export default function Island() {
     });
   });
 
+  /* ----------------------------------------------------------- countdowns */
+  const onCountdownHere = useCallback(
+    (u: Upcoming) => {
+      // the year turning while somebody is watching gets a chime; a day that
+      // was already here when the island came up does not
+      if (u.kind === "nowruz" && Date.now() - u.at < NOWRUZ_CHIME_MS) chime();
+      push({ icon: u.kind, key: `count:${u.id}`, ...newsOf(u), tone: COUNT_TONE[u.kind], sticky: true, quiet: true, ms: 8000 });
+    },
+    [push],
+  );
+  const countdowns = useCountdowns(cfg.countdown, now, allow, onCountdownHere);
+
   /* --------------------------------------------------------------- timers */
   const duration = useDuration();
   const onTimerDone = useCallback(
@@ -920,7 +940,7 @@ export default function Island() {
   const top = notch ? 0 : cfg.top;
 
   // Today grows with its forecast and reminders, up to the room the window has
-  const todayH = todayHeight(todayFacts(weather, reminders.list, now, todayMore, weatherStatus.problem));
+  const todayH = todayHeight(todayFacts(weather, reminders.list, now, todayMore, weatherStatus.problem, countdowns.length));
   const todayShape = useMemo<Shape>(
     () => ({ w: WIDE, h: Math.min(Math.max(TODAY_MIN_H, todayH), room.h - top - BOTTOM_ROOM), r: 40 }),
     [todayH, room.h, top],
@@ -1079,6 +1099,7 @@ export default function Island() {
     },
     reminders: reminders.list,
     onCancelReminder: reminders.cancel,
+    countdowns,
   });
 
   let content: ReactNode;

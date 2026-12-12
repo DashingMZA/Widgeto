@@ -20,6 +20,7 @@ import type {
 import { ISLAND_TAB_ICON, IdleFace, IslandPreview } from "@/app/manager/preview/IslandPreview";
 import { IslandThumb } from "@/app/manager/preview/IslandThumb";
 import { digits, useT } from "@/app/manager/i18n";
+import { configOf } from "@/shared/widgets/config";
 import { NoticeSenders } from "./NoticeSenders";
 import { MusicPlayerSettings } from "./MusicPlayerSettings";
 import { CityPicker } from "../controls/CityPicker";
@@ -82,6 +83,10 @@ export function IslandTab() {
   const s = useApp((st) => st.settings);
   const update = useApp((st) => st.update);
   const areas = useApp((st) => st.areas);
+  // kept with the Countdown widget's dates, so its page has the same switch
+  const counting = configOf("countdown", useApp((st) => st.widgets.find((w) => w.kind === "countdown")?.config)).island;
+  const setConfig = useApp((st) => st.setConfig);
+  const requestSettings = useApp((st) => st.requestSettings);
   const notch = s.islandStyle === "notch";
 
   // Ask has its own switch in the AI page; this chip is the same switch
@@ -411,6 +416,17 @@ export function IslandTab() {
                 onPick={(c) => update({ islandWeatherCity: c })}
               />
             )}
+          </div>
+        </SettingRow>
+        <SettingRow
+          title={t("Countdown")}
+          hint={t("Days to Nowruz, birthdays and your dates on the Today tab, and a pop-out on the day. The widget can stay off.")}
+        >
+          <div className="flex items-center gap-2.5">
+            <button className="btn" onClick={() => requestSettings("widget:countdown")}>
+              {t("Edit dates")}
+            </button>
+            <Toggle checked={counting} onChange={(v) => setConfig("countdown", { island: v })} label={t("Countdown")} />
           </div>
         </SettingRow>
         <SettingRow

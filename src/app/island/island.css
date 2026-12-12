@@ -2148,6 +2148,21 @@ body { user-select: none; cursor: default; }
   opacity: 0.45;
 }
 /* "Next days": a chip that sits on the sky as one with it */
+/* what is being counted down to, beside the date: said, not pressed */
+.island-count-chip {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 190px;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.12);
+}
+[dir="rtl"] .island-count-chip { padding: 3px 8px 3px 10px; }
 .island-sky-more {
   display: inline-flex;
   align-items: center;

@@ -40,6 +40,7 @@ export const DEFAULT_ISLAND_CONFIG: IslandConfig = {
   weatherHere: false,
   musicSwitch: "tab",
   focus: { focusMin: 25, shortMin: 5, longMin: 15 },
+  countdown: null,
   capture: {
     shotFolder: "",
     videoFolder: "",
@@ -74,6 +75,10 @@ function previewConfig(): IslandConfig {
   new URLSearchParams(location.search).forEach((v, k) => {
     if (!(k in cfg)) return;
     const n = Number(v);
+    if (k === "countdown") {
+      cfg[k] = JSON.parse(v);
+      return;
+    }
     cfg[k] = v === "true" ? true : v === "false" ? false : v !== "" && !Number.isNaN(n) ? n : v.includes(",") ? v.split(",") : v;
   });
   return cfg as unknown as IslandConfig;

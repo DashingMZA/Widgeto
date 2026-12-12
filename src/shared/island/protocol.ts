@@ -5,6 +5,7 @@
  * island reads for itself.
  */
 import type { AiTarget } from "@/shared/ai/client";
+import type { CountdownConfig } from "@/shared/countdown/next";
 import type { Lang } from "@/shared/i18n/locale";
 import type {
   CaptureOptions, IslandAlign, IslandEffect, IslandGlow, IslandIdle, IslandLookWhen, IslandMusicSwitch, IslandStyle, IslandTab,
@@ -177,6 +178,8 @@ export interface IslandConfig {
   /** how the Music tab switches between Now playing and your own player */
   musicSwitch: IslandMusicSwitch;
   focus: { focusMin: number; shortMin: number; longMin: number };
+  /** what the Countdown widget counts down to; null keeps it off the island */
+  countdown: Pick<CountdownConfig, "nowruz" | "dates"> | null;
   capture: CaptureOptions;
   /** the capture shortcuts, to show beside their buttons */
   captureKeys: Record<CaptureAct | "mic", string>;

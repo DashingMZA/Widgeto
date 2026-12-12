@@ -1,4 +1,5 @@
 import type { WidgetKind } from "@/shared/types/widget";
+import type { CountdownConfig } from "@/shared/countdown/next";
 
 export interface QuickLink {
   name: string;
@@ -60,6 +61,7 @@ export const DEFAULT_CONFIG = {
   network: { refreshSec: 2 },
   battery: { refreshSec: 20 },
   pet: { name: "Mochi", hue: 320, species: "cat" as "cat" | "bun" | "blob" | "fox" },
+  countdown: { nowruz: true, dates: [], island: true } as CountdownConfig,
 } satisfies Record<WidgetKind, object>;
 
 export type ConfigOf<K extends WidgetKind> = (typeof DEFAULT_CONFIG)[K];
@@ -74,7 +76,7 @@ export function configOf<K extends WidgetKind>(
 
 /** Which kinds expose a settings panel at all. */
 export const HAS_CONFIG = new Set<WidgetKind>([
-  "clock", "weather", "notes", "pomodoro", "markets", "launcher", "pet", "music",
+  "clock", "weather", "notes", "pomodoro", "markets", "launcher", "pet", "music", "countdown",
 ]);
 
 /** Kinds that poll for data and therefore expose a refresh interval. */

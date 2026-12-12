@@ -9,6 +9,7 @@ import { CalendarPanel } from "./CalendarPanel";
 import { LauncherPanel } from "./LauncherPanel";
 import { PetPanel } from "./PetPanel";
 import { MusicPanel } from "./MusicPanel";
+import { CountdownPanel } from "./CountdownPanel";
 
 /**
  * Replaces the switch this used to be. A kind with no entry simply has no
@@ -25,4 +26,5 @@ export const KIND_PANELS: Partial<Record<WidgetKind, ComponentType<{ kind: Widge
   launcher: LauncherPanel,
   pet: PetPanel,
   music: MusicPanel,
+  countdown: CountdownPanel,
 };

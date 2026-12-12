@@ -25,7 +25,8 @@
     "app:build": "tauri build",
     "test:data": "cd src-tauri && cargo test -- --ignored --nocapture",
     "test:when": "node --experimental-strip-types --no-warnings scripts/test-when.mts",
-    "test:shuffle": "node --experimental-strip-types --no-warnings scripts/test-shuffle.mts"
+    "test:shuffle": "node --experimental-strip-types --no-warnings scripts/test-shuffle.mts",
+    "test:countdown": "node --experimental-strip-types --no-warnings scripts/test-countdown.mts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

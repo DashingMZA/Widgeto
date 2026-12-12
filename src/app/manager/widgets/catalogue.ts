@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import type { LucideProps } from "lucide-react";
 import {
-  Activity, BatteryCharging, CalendarDays, Clock, Cloud, Gauge,
+  Activity, BatteryCharging, CalendarDays, Clock, Cloud, Gauge, Hourglass,
   LayoutGrid, ListTodo, Music4, PawPrint, StickyNote, Timer, TrendingUp,
 } from "lucide-react";
 import type { WidgetKind } from "@/shared/types/widget";
@@ -12,7 +12,7 @@ import { t } from "@/app/manager/i18n";
  * The half of the catalogue only the manager needs: the human-facing name,
  * blurb and icon for each widget.
  *
- * Kept apart from `shared/widgets/kinds` on purpose. These thirteen icon
+ * Kept apart from `shared/widgets/kinds` on purpose. These icon
  * components are React components, and a widget window that renders one tile
  * has no use for the other twelve — nor for any of them, since the tile shell
  * never draws an icon.
@@ -42,6 +42,7 @@ const META = {
   network: { name: "Network", description: "Live throughput graph", icon: Activity },
   pet: { name: "Pet", description: "A small creature that reacts to you", icon: PawPrint },
   battery: { name: "Power", description: "Battery health and estimates", icon: BatteryCharging },
+  countdown: { name: "Countdown", description: "Days to Nowruz, birthdays and your dates", icon: Hourglass },
 } as const satisfies Record<WidgetKind, { name: string; description: string; icon: ComponentType<LucideProps> }>;
 
 export const WIDGETS: WidgetDef[] = WIDGET_KINDS.map((kind) => {

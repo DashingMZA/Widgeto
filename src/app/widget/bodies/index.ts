@@ -8,7 +8,7 @@ type Body = ComponentType<WidgetBodyProps>;
 
 /**
  * One dynamic import per widget, so a widget window downloads and parses only
- * its own body instead of all thirteen.
+ * its own body instead of all of them.
  */
 const LOADERS: Record<WidgetKind, () => Promise<{ default: Body }>> = {
   clock: () => import("./Clock"),
@@ -24,6 +24,7 @@ const LOADERS: Record<WidgetKind, () => Promise<{ default: Body }>> = {
   network: () => import("./Network"),
   battery: () => import("./Battery"),
   pet: () => import("./Pet"),
+  countdown: () => import("./Countdown"),
 };
 
 /**

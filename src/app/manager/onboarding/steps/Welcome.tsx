@@ -12,7 +12,7 @@ import { useT } from "@/app/manager/i18n";
 const HERO: WidgetKind[] = ["clock", "weather", "calendar", "music", "system", "tasks", "markets", "pomodoro", "notes"];
 
 const FEATURES = [
-  { icon: LayoutGrid, tone: { hue: 255 }, title: "Thirteen widgets", text: "Clock, weather, tasks, music, markets and more." },
+  { icon: LayoutGrid, tone: { hue: 255 }, title: "Fourteen widgets", text: "Clock, weather, tasks, music, markets and more." },
   { icon: PanelTop, tone: { hue: 295 }, title: "Dynamic Island", text: "Media, timers, the radio and quick answers up top." },
   { icon: Clipboard, tone: { hue: 148 }, title: "Quick capture", text: "One shortcut to jot a note from anywhere." },
 ] as const;

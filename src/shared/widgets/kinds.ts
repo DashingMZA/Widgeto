@@ -4,7 +4,7 @@ import type { SizeKey, WidgetKind } from "@/shared/types/widget";
  * The half of the widget catalogue a widget window needs: its identity and how
  * its tile is drawn. Deliberately free of icons, names and descriptions — those
  * are manager chrome and live in `app/manager/widgets/catalogue.ts`, so a
- * widget window never parses thirteen icon components to render one tile.
+ * widget window never parses every kind’s icon to render one tile.
  */
 export type TileTheme = "dark" | "light";
 export type TileShape = "squircle" | "circle";
@@ -46,12 +46,14 @@ export const LOOK: Record<WidgetKind, TileLook> = {
   network: { accent: PINK, theme: "dark", shape: "squircle" },
   pet: { accent: PINK, theme: "light", shape: "squircle" },
   battery: { accent: PINK, theme: "dark", shape: "squircle" },
+  countdown: { accent: PINK, theme: "dark", shape: "squircle" },
 };
 
 /** Catalogue order — what the manager lists and what `seed()` walks. */
 export const WIDGET_KINDS: WidgetKind[] = [
   "clock", "weather", "system", "calendar", "tasks", "music", "notes",
   "pomodoro", "markets", "launcher", "network", "pet", "battery",
+  "countdown",
 ];
 
 export const lookOf = (k: WidgetKind): TileLook => LOOK[k];

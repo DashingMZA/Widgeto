@@ -123,4 +123,8 @@ export default {
   "{n} h ago": "{n} ساعت پیش",
   "high": "بیشینه",
   "low": "کمینه",
+  "No dates yet": "هنوز تاریخی نیست",
+  "Add one in this widget’s settings.": "در تنظیمات این ویجت یکی اضافه کنید.",
+  "Show the next date": "نمایش تاریخ بعدی",
+  "Show this date": "نمایش این تاریخ",
 } as const;

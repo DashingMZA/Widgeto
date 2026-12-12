@@ -1,6 +1,6 @@
 import {
   AlarmClock, AudioLines, BatteryCharging, Bell, BellRing, Bluetooth, CircleCheck, CircleX, Gamepad2, Headphones, Keyboard, LoaderCircle, Mouse, Smartphone, Speaker, BatteryLow, BatteryMedium, CaseUpper, Cloud, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow,
-  CloudSun, Moon, ClipboardCheck, Coffee, Download, Image, Mic, MicOff, Pipette, PlugZap, ScanText, StickyNote, Sun, Timer,
+  Cake, CalendarHeart, CloudSun, Moon, ClipboardCheck, Coffee, Download, Image, Mic, MicOff, Pipette, PlugZap, ScanText, Sprout, StickyNote, Sun, Timer,
   Video, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import type { Volume, Weather } from "@/shared/ipc/commands";
@@ -96,6 +96,12 @@ export function ActivityGlyph({ icon, size }: { icon: ActivityIcon; size: number
       return <BellRing size={size} />;
     case "alarm":
       return <AlarmClock size={size} />;
+    case "nowruz":
+      return <Sprout size={size} />;
+    case "birthday":
+      return <Cake size={size} />;
+    case "date":
+      return <CalendarHeart size={size} />;
     default:
       return <BatteryMedium size={size} />;
   }

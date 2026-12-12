@@ -13,7 +13,8 @@ export type WidgetKind =
   | "launcher"
   | "network"
   | "battery"
-  | "pet";
+  | "pet"
+  | "countdown";
 
 export type SizeKey = "sm" | "md" | "lg";
 

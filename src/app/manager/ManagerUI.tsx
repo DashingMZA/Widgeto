@@ -18,6 +18,7 @@ import { SystemTab } from "./settings/tabs/SystemTab";
 import { useApp } from "./store";
 import { TABS, type TabId } from "./settings/tabs";
 import type { WidgetKind } from "@/shared/types/widget";
+import { WIDGET_KINDS } from "@/shared/widgets/kinds";
 
 const MachineTab = lazy(() => import("./machine/MachineTab"));
 
@@ -50,13 +51,19 @@ export default function ManagerUI() {
   }, []);
   const closeWidget = useCallback(() => setKind(null), []);
 
-  // the island asked for a particular page ("Open settings" on its Ask tab)
+  // a particular page was asked for: by the island ("Open settings" on its Ask
+  // tab), or by a page whose settings live with a widget ("widget:countdown")
   const request = useApp((s) => s.settingsRequest);
   const clearRequest = useApp((s) => s.clearSettingsRequest);
   useEffect(() => {
     if (!request) return;
     const id = TABS.find((t) => t.id === request.tab)?.id;
+    const widget = WIDGET_KINDS.find((k) => request.tab === `widget:${k}`);
     if (id) go(id);
+    else if (widget) {
+      go("desktop");
+      setKind(widget);
+    }
     clearRequest();
   }, [request, clearRequest, go]);
 

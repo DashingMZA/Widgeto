@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const DIST = "dist";
-const BODY_RE = /^(Battery|Calendar|Clock|Launcher|Markets|Music|Network|Notes|Pet|Pomodoro|System|Tasks|Weather)-[A-Za-z0-9_-]+\.js$/;
+const BODY_RE = /^(Battery|Calendar|Clock|Countdown|Launcher|Markets|Music|Network|Notes|Pet|Pomodoro|System|Tasks|Weather)-[A-Za-z0-9_-]+\.js$/;
 const ASSETS = path.join(DIST, "assets");
 const files = fs.readdirSync(ASSETS);
 const size = (f) => fs.statSync(path.join(ASSETS, f)).size;

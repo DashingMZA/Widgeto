@@ -1,6 +1,6 @@
 import {
-  AlarmClock, BatteryCharging, BatteryMedium, ChevronDown, CloudOff, Droplets, MapPin, MapPinOff, RotateCw, Sunrise, Sunset,
-  WifiOff, X,
+  AlarmClock, BatteryCharging, BatteryMedium, Cake, CalendarHeart, ChevronDown, CloudOff, Droplets, Hourglass, MapPin, MapPinOff,
+  RotateCw, Sprout, Sunrise, Sunset, WifiOff, X,
 } from "lucide-react";
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import type { BatteryStats, Weather } from "@/shared/ipc/commands";
@@ -10,6 +10,8 @@ import { fmtDate } from "@/shared/i18n/format";
 import { conditionLabel } from "@/shared/i18n/weather";
 import { moonAge, moonPhase, type MoonPhase, type Sky } from "@/shared/weather/sky";
 import { since, type WeatherProblem } from "@/shared/weather/problem";
+import { isFinal, type Upcoming } from "@/shared/countdown/next";
+import { clockLeft, daysLabel, greetingOf, titleOf, whenOf } from "@/shared/countdown/label";
 import { clock } from "../lib/format";
 import { WeatherGlyph } from "./glyphs";
 import { digits, useT } from "../i18n";
@@ -20,6 +22,8 @@ type T = ReturnType<typeof useT>;
 const DAYS = 4;
 /** Today's reminders listed before the rest are counted instead. */
 const REMINDERS = 3;
+/** Countdowns listed with the days ahead. */
+const COUNTDOWNS = 2;
 const DAY_MS = 86_400_000;
 
 /** A local day as the forecast writes it: 2026-12-11. */
@@ -78,6 +82,8 @@ export interface TodayFacts {
   /** the days ahead are opened and there are some */
   days: boolean;
   reminders: number;
+  /** countdowns listed, which is only with the days ahead open */
+  countdowns: number;
 }
 
 export function todayFacts(
@@ -86,6 +92,7 @@ export function todayFacts(
   now: number,
   more: boolean,
   problem: WeatherProblem | null = null,
+  countdowns = 0,
 ): TodayFacts {
   return {
     weather: !!weather,
@@ -93,6 +100,7 @@ export function todayFacts(
     days: more && splitForecast(weather, new Date(now)).ahead.length > 0,
     // with the days ahead open, the reminders for them come along
     reminders: (more ? reminders : remindersToday(reminders, now)).length,
+    countdowns: more ? Math.min(countdowns, COUNTDOWNS) : 0,
   };
 }
 
@@ -106,7 +114,8 @@ export function todayHeight(f: TodayFacts): number {
       (f.weather ? GAP + CARD : 0) +
       (f.notice ? GAP + NOTICE : 0) +
       (f.days ? GAP + DAYS_ROW : 0) +
-      (shown ? GAP + LIST_HEAD + shown * ROW + (f.reminders > shown ? MORE : 0) : 0),
+      (shown ? GAP + LIST_HEAD + shown * ROW + (f.reminders > shown ? MORE : 0) : 0) +
+      (f.countdowns ? GAP + LIST_HEAD + f.countdowns * ROW : 0),
   );
 }
 
@@ -121,6 +130,8 @@ export interface TodayPanelProps {
   battery?: BatteryStats;
   reminders: Reminder[];
   onCancelReminder: (id: string) => void;
+  /** what is being counted down to, soonest first */
+  countdowns: Upcoming[];
   /** the days ahead, shown under the card */
   more: boolean;
   onMore: (more: boolean) => void;
@@ -141,6 +152,8 @@ export function TodayPanel(p: TodayPanelProps) {
   const listed = due.slice(0, REMINDERS);
   const left = due.length - listed.length;
   const days = splitForecast(weather, now).ahead;
+  const soonest = p.countdowns[0] as Upcoming | undefined;
+  const counting = ahead ? p.countdowns.slice(0, COUNTDOWNS) : [];
 
   const head = (
     <div className="flex shrink-0 items-center gap-2" style={{ height: HEAD }}>
@@ -150,7 +163,8 @@ export function TodayPanel(p: TodayPanelProps) {
       <span className="truncate text-[13px] font-bold text-white">{fmtDate(now, { day: "numeric", month: "long" })}</span>
       <span className="ms-auto" />
       {!weather && p.battery?.present && <BatteryChip battery={p.battery} />}
-      {days.length > 0 && (
+      {soonest && !ahead && <CountdownChip u={soonest} now={now.getTime()} h24={h24} />}
+      {(days.length > 0 || soonest) && (
         <button
           type="button"
           className={`island-sky-more ${p.more ? "is-on" : ""}`}
@@ -164,7 +178,7 @@ export function TodayPanel(p: TodayPanelProps) {
     </div>
   );
   // with nothing under it, the sky runs down to the island's own bottom edge
-  const last = !(p.more && days.length > 0) && listed.length === 0;
+  const last = !(p.more && days.length > 0) && listed.length === 0 && counting.length === 0;
 
   return (
     <div className="flex h-full flex-col" style={{ gap: GAP }}>
@@ -206,38 +220,80 @@ export function TodayPanel(p: TodayPanelProps) {
         </div>
       )}
 
-      {listed.length > 0 && (
-        <section className="flex shrink-0 flex-col" aria-label={t("Reminders")}>
-          <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-white/40" style={{ height: LIST_HEAD }}>
-            <AlarmClock size={11} style={{ color: "#fbbf24" }} />
-            {ahead ? t("Coming up") : t("Later today")}
-          </div>
-          {listed.map((r, i) => (
-            <div key={r.id} className="island-today-rem group/rem" style={{ height: ROW, "--d": `${80 + i * 50}ms` } as CSSProperties}>
-              <span className="island-today-rem-time">{whenLabel(r.at, h24, now)}</span>
-              <span dir="auto" className="min-w-0 flex-1 truncate text-start text-[11.5px] font-semibold text-white/75">
-                {r.text}
-              </span>
-              <button
-                type="button"
-                title={t("Cancel reminder")}
-                aria-label={t("Cancel reminder")}
-                onClick={() => p.onCancelReminder(r.id)}
-                className="island-music-act opacity-0 transition-opacity group-hover/rem:opacity-100 focus-visible:opacity-100"
-                style={{ width: 20, height: 20 }}
-              >
-                <X size={11} />
-              </button>
-            </div>
-          ))}
-          {left > 0 && (
-            <div className="text-[10.5px] font-semibold text-white/35" style={{ height: MORE, lineHeight: `${MORE}px` }}>
-              {t("and {n} more", { n: digits(left) })}
-            </div>
+      {(listed.length > 0 || counting.length > 0) && (
+        // scaled up, the island can run out of window before it runs out of list
+        <div className="-mx-1.5 flex min-h-0 flex-col overflow-y-auto px-1.5" style={{ gap: GAP }}>
+          {listed.length > 0 && (
+            <section className="flex shrink-0 flex-col" aria-label={t("Reminders")}>
+              <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-white/40" style={{ height: LIST_HEAD }}>
+                <AlarmClock size={11} style={{ color: "#fbbf24" }} />
+                {ahead ? t("Coming up") : t("Later today")}
+              </div>
+              {listed.map((r, i) => (
+                <div key={r.id} className="island-today-rem group/rem" style={{ height: ROW, "--d": `${80 + i * 50}ms` } as CSSProperties}>
+                  <span className="island-today-rem-time">{whenLabel(r.at, h24, now)}</span>
+                  <span dir="auto" className="min-w-0 flex-1 truncate text-start text-[11.5px] font-semibold text-white/75">
+                    {r.text}
+                  </span>
+                  <button
+                    type="button"
+                    title={t("Cancel reminder")}
+                    aria-label={t("Cancel reminder")}
+                    onClick={() => p.onCancelReminder(r.id)}
+                    className="island-music-act opacity-0 transition-opacity group-hover/rem:opacity-100 focus-visible:opacity-100"
+                    style={{ width: 20, height: 20 }}
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+              ))}
+              {left > 0 && (
+                <div className="text-[10.5px] font-semibold text-white/35" style={{ height: MORE, lineHeight: `${MORE}px` }}>
+                  {t("and {n} more", { n: digits(left) })}
+                </div>
+              )}
+            </section>
           )}
-        </section>
+
+          {counting.length > 0 && (
+            <section className="flex shrink-0 flex-col" aria-label={t("Counting down")}>
+              <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-white/40" style={{ height: LIST_HEAD }}>
+                <Hourglass size={11} style={{ color: "var(--accent)" }} />
+                {t("Counting down")}
+              </div>
+              {counting.map((u, i) => {
+                const Glyph = COUNT_GLYPH[u.kind];
+                return (
+                  <div key={u.id} className="island-today-rem" style={{ height: ROW, "--d": `${120 + i * 50}ms` } as CSSProperties}>
+                    <Glyph size={12} className="mx-1 shrink-0 text-white/55" />
+                    <span className="min-w-0 truncate text-[11.5px] font-semibold text-white/75"><bdi>{titleOf(u)}</bdi></span>
+                    <span className="min-w-0 flex-1 truncate text-[10.5px] font-semibold text-white/35">{whenOf(u, h24)}</span>
+                    <span className="shrink-0 pe-1 text-[11px] font-bold tabular-nums text-white/85">{leftLabel(u, now.getTime())}</span>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+        </div>
       )}
     </div>
+  );
+}
+
+const COUNT_GLYPH = { nowruz: Sprout, birthday: Cake, date: CalendarHeart } as const;
+
+/** Days to go; hours, minutes and seconds over Nowruz's last day. */
+const leftLabel = (u: Upcoming, now: number) => (isFinal(u, now) ? clockLeft(u.at - now) : daysLabel(u));
+
+/** The soonest countdown, beside the date: what it is and how long is left. */
+function CountdownChip({ u, now, h24 }: { u: Upcoming; now: number; h24: boolean }) {
+  const Glyph = COUNT_GLYPH[u.kind];
+  return (
+    <span className="island-count-chip" title={whenOf(u, h24)}>
+      <Glyph size={11} className="shrink-0" />
+      <span className="min-w-0 truncate opacity-75"><bdi>{u.here && u.kind === "nowruz" ? greetingOf(u) : titleOf(u)}</bdi></span>
+      {!(u.here && u.kind === "nowruz") && <span className="shrink-0 tabular-nums">{leftLabel(u, now)}</span>}
+    </span>
   );
 }
 
