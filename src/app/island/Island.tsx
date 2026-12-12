@@ -20,7 +20,7 @@ import { useFocus, type FocusMode } from "./data/useFocus";
 import { useActivities, type Activity } from "./data/useActivities";
 import { useAsk } from "./data/useAsk";
 import { REC_TONE, useCapture, type CaptureCtl, type CaptureView } from "./data/useCapture";
-import { useNow, usePoll, useSettled } from "./data/usePoll";
+import { useClock, usePoll, useSettled } from "./data/usePoll";
 import { SAMPLE_BATTERY, SAMPLE_NET, SAMPLE_SYSTEM, SAMPLE_WEATHER } from "./data/sample";
 import { CALM, GROW, SETTLE } from "./lib/spring";
 import { chime } from "./lib/chime";
@@ -571,7 +571,8 @@ export default function Island() {
   const { data: system } = usePoll(fetchSystem, 2000, live && sysActive, live ? undefined : SAMPLE_SYSTEM);
   const { data: net } = usePoll(fetchNet, 2000, live && sysActive, live ? undefined : SAMPLE_NET);
 
-  const now = useNow(1000);
+  const clockwork = useClock();
+  const now = clockwork.now;
   // the days ahead, opened under Today's sky card
   const [todayMore, setTodayMore] = useState(false);
   // where the sun is at the weather's place, for its glyph, its card and the scene
@@ -836,7 +837,17 @@ export default function Island() {
     },
     [push, duration],
   );
-  const timers = useTimers(now, onTimerDone);
+  const timers = useTimers(now, expanded && tab === "focus", onTimerDone);
+
+  // how often all of this needs the time: every second while something shows
+  // or counts seconds, otherwise now and then, and as something comes due
+  const keepTime = clockwork.until;
+  const inSeconds = expanded || !!timers.soonest || timers.watch.running || cap.rec.active;
+  const nextDue = Math.min(
+    ...reminders.list.filter((r) => r.at > now).map((r) => r.at),
+    ...countdowns.filter((u) => u.at > now).map((u) => u.at),
+  );
+  useLayoutEffect(() => keepTime(inSeconds, nextDue), [keepTime, inSeconds, nextDue]);
 
   // what the pill counts: whatever is running, the focus timer first, then
   // the countdown ending soonest, then the stopwatch; a paused focus session

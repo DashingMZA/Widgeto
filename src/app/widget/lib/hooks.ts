@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePageVisible } from "./visibility";
 
+/** How often the time is still read while the tile is covered. */
+const COVERED_MS = 60_000;
+
 /**
- * The current time, re-read on an interval — but only while the window is
- * visible. Coming back from hidden catches up immediately so the tile is never
- * caught showing a stale minute.
+ * The current time, re-read on an interval — once a minute at most while the
+ * window is covered, which keeps a clock right under a see-through one.
+ * Coming back into view catches up immediately so the tile is never caught
+ * showing a stale minute.
  */
 export function useNow(ms = 1000) {
   const visible = usePageVisible();
@@ -12,15 +16,9 @@ export function useNow(ms = 1000) {
   const wasHidden = useRef(false);
 
   useEffect(() => {
-    if (!visible) {
-      wasHidden.current = true;
-      return;
-    }
-    if (wasHidden.current) {
-      wasHidden.current = false;
-      setNow(new Date());
-    }
-    const t = setInterval(() => setNow(new Date()), ms);
+    if (visible && wasHidden.current) setNow(new Date());
+    wasHidden.current = !visible;
+    const t = setInterval(() => setNow(new Date()), visible ? ms : Math.max(ms, COVERED_MS));
     return () => clearInterval(t);
   }, [ms, visible]);
 

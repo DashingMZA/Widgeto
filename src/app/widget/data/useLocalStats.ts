@@ -14,10 +14,9 @@ import { useSlowdown } from "../lib/useSlowdown";
 /**
  * Local probes are cheap and want to look live, so they poll on a short beat.
  *
- * React Query stops the interval by itself while the document is hidden, which
- * is what pauses these for an occluded widget; `refetchOnWindowFocus` then
- * gives an immediate reading the moment the tile is visible again rather than
- * showing whatever was on screen when it was covered.
+ * React Query holds the interval while the tile is covered, and asks again the
+ * moment it is back in view (see QueryScope) rather than showing whatever was
+ * on screen when it was covered.
  */
 function usePolled<T>(key: string, fn: () => Promise<T>, seconds: number) {
   const slow = useSlowdown();
@@ -26,7 +25,6 @@ function usePolled<T>(key: string, fn: () => Promise<T>, seconds: number) {
     queryFn: fn,
     enabled: isTauri(),
     refetchInterval: Math.max(500, seconds * 1000 * slow),
-    refetchOnWindowFocus: true,
     staleTime: 0,
     retry: 0,
   });

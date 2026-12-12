@@ -14,6 +14,11 @@ body {
 
 ::selection { background: var(--accent-soft); }
 
+/* nobody can see this window: hold every animation where it is (lib/seen.ts) */
+[data-covered] *,
+[data-covered] *::before,
+[data-covered] *::after { animation-play-state: paused !important; }
+
 /* ---------- scrollbars ---------- */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }

@@ -132,11 +132,16 @@ fn watch(app: AppHandle) {
     let mut caps: Option<bool> = None;
     let mut clip = ClipWatch::default();
     let mut tick: u32 = 0;
+    // the island's window, held on to for as long as it exists
+    let mut open: Option<(tauri::WebviewWindow, Frame)> = None;
 
     loop {
         std::thread::sleep(TICK);
 
-        let Some(win) = app.get_webview_window(LABEL) else {
+        if !open.as_ref().is_some_and(|(_, frame)| frame.exists()) {
+            open = app.get_webview_window(LABEL).and_then(|w| Frame::of(&w).map(|frame| (w, frame)));
+        }
+        let Some((win, frame)) = open.as_ref() else {
             // closed from settings; start from scratch if it comes back
             ignoring = None;
             inside = false;
@@ -165,13 +170,7 @@ fn watch(app: AppHandle) {
         let picking = crate::screen::picking();
         let rect = shape().lock().ok().and_then(|s| *s).filter(|_| !picking);
         let zone = drop_zone().lock().ok().and_then(|z| *z).filter(|_| !picking);
-        let at = match (win.outer_position(), win.scale_factor(), app.cursor_position()) {
-            (Ok(origin), Ok(scale), Ok(cursor)) => Some((
-                (cursor.x - origin.x as f64) / scale,
-                (cursor.y - origin.y as f64) / scale,
-            )),
-            _ => None,
-        };
+        let at = frame.pointer();
         let now_inside = matches!((rect, at), (Some(r), Some((x, y))) if r.holds(x, y));
 
         // a drag that started somewhere else may be carrying files up here
@@ -198,7 +197,7 @@ fn watch(app: AppHandle) {
 
         if near != shielded {
             shielded = near;
-            drops::shield(&win, shielded);
+            drops::shield(win, shielded);
         }
 
         let hittable = now_inside || dragging_in;
@@ -265,6 +264,62 @@ fn watch(app: AppHandle) {
                 let _ = win.emit_to(LABEL, "island:clip", c);
             }
         }
+    }
+}
+
+/// The island's window, for asking where the pointer is on it. Twenty-five
+/// times a second is too often to go through the main thread for that, which
+/// is what the window's own getters do, so this asks Windows directly.
+#[cfg(windows)]
+struct Frame(isize);
+
+#[cfg(windows)]
+impl Frame {
+    fn of(win: &tauri::WebviewWindow) -> Option<Self> {
+        win.hwnd().ok().map(|h| Self(h.0 as isize))
+    }
+
+    fn hwnd(&self) -> windows::Win32::Foundation::HWND {
+        windows::Win32::Foundation::HWND(self.0 as _)
+    }
+
+    fn exists(&self) -> bool {
+        unsafe { windows::Win32::UI::WindowsAndMessaging::IsWindow(Some(self.hwnd())) }.as_bool()
+    }
+
+    /// The pointer, in logical pixels from the window's top left corner.
+    fn pointer(&self) -> Option<(f64, f64)> {
+        use windows::Win32::Foundation::{POINT, RECT};
+        use windows::Win32::UI::HiDpi::GetDpiForWindow;
+        use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect};
+        let (mut at, mut r) = (POINT::default(), RECT::default());
+        let dpi = unsafe {
+            GetCursorPos(&mut at).ok()?;
+            GetWindowRect(self.hwnd(), &mut r).ok()?;
+            GetDpiForWindow(self.hwnd())
+        };
+        let scale = if dpi == 0 { 1.0 } else { dpi as f64 / 96.0 };
+        Some(((at.x - r.left) as f64 / scale, (at.y - r.top) as f64 / scale))
+    }
+}
+
+#[cfg(not(windows))]
+struct Frame(tauri::WebviewWindow);
+
+#[cfg(not(windows))]
+impl Frame {
+    fn of(win: &tauri::WebviewWindow) -> Option<Self> {
+        Some(Self(win.clone()))
+    }
+
+    fn exists(&self) -> bool {
+        self.0.app_handle().get_webview_window(LABEL).is_some()
+    }
+
+    fn pointer(&self) -> Option<(f64, f64)> {
+        let (origin, scale) = (self.0.outer_position().ok()?, self.0.scale_factor().ok()?);
+        let cursor = self.0.app_handle().cursor_position().ok()?;
+        Some(((cursor.x - origin.x as f64) / scale, (cursor.y - origin.y as f64) / scale))
     }
 }
 

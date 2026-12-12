@@ -55,16 +55,28 @@
 /* line: a still, even light */
 .island-glow[data-glow="line"] > b { opacity: 0.35; }
 
+/*
+ * These run for as long as the island rests, so none of them runs at the
+ * monitor's own rate: steps() moves them 15 to 60 times a second, as fast as
+ * each one needs to look smooth, and the extra keyframes are its easing.
+ */
+
 /* breathe: the light swells and settles, slowly */
-.island-glow[data-glow="breathe"] > * { animation: island-glow-breathe 4.2s ease-in-out infinite; }
+.island-glow[data-glow="breathe"] > * { animation: island-glow-breathe 4.2s steps(9) infinite; }
 @keyframes island-glow-breathe {
-  0%, 100% { opacity: 0.25; }
-  50%      { opacity: 1; }
+  0%, 100%     { opacity: 0.25; }
+  12.5%, 87.5% { opacity: 0.36; }
+  25%, 75%     { opacity: 0.625; }
+  37.5%, 62.5% { opacity: 0.89; }
+  50%          { opacity: 1; }
 }
 .island-glow[data-glow="breathe"] > b { animation-name: island-glow-breathe-bloom; }
 @keyframes island-glow-breathe-bloom {
-  0%, 100% { opacity: 0.1; scale: 0.7 1; }
-  50%      { opacity: 0.6; scale: 1 1; }
+  0%, 100%     { opacity: 0.1; scale: 0.7 1; }
+  12.5%, 87.5% { opacity: 0.173; scale: 0.744 1; }
+  25%, 75%     { opacity: 0.35; scale: 0.85 1; }
+  37.5%, 62.5% { opacity: 0.527; scale: 0.956 1; }
+  50%          { opacity: 0.6; scale: 1 1; }
 }
 
 /* sweep: a bright spot runs along the edge now and then, over a faint line */
@@ -77,11 +89,21 @@
 }
 .island-glow[data-glow="sweep"] > * {
   background-repeat: no-repeat;
-  animation: island-glow-sweep 4.8s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  animation: island-glow-sweep 4.8s steps(14) infinite;
 }
 /* with the fill 2.5x the box, 100% puts the spot off the left end and 0% off the right */
 @keyframes island-glow-sweep {
   0%        { background-position: 100% 0, 0 0; }
+  5%        { background-position: 98.4% 0, 0 0; }
+  10%       { background-position: 92.2% 0, 0 0; }
+  15%       { background-position: 78.4% 0, 0 0; }
+  20%       { background-position: 56.1% 0, 0 0; }
+  25%       { background-position: 35.0% 0, 0 0; }
+  30%       { background-position: 20.7% 0, 0 0; }
+  35%       { background-position: 11.5% 0, 0 0; }
+  40%       { background-position: 5.8% 0, 0 0; }
+  45%       { background-position: 2.3% 0, 0 0; }
+  50%       { background-position: 0.5% 0, 0 0; }
   55%, 100% { background-position: 0% 0, 0 0; }
 }
 
@@ -97,7 +119,7 @@
   );
   --paint-size: 200% 100%;
 }
-.island-glow[data-glow="aurora"] > * { animation: island-glow-drift 9s linear infinite; }
+.island-glow[data-glow="aurora"] > * { animation: island-glow-drift 9s steps(270) infinite; }
 .island-glow[data-glow="aurora"] > b { opacity: 0.55; }
 /* the fill repeats, and 200% moves it exactly one width, so the loop is seamless */
 @keyframes island-glow-drift {
@@ -120,6 +142,11 @@
  * opacity only, so the compositor runs it without repainting the page, and it
  * all stops while it is not meant to show. Falling things go the island's full
  * height (`cqh`), so they reach the bottom of an open panel as well as the pill.
+ *
+ * Every particle steps on the same beat, thirty a second: `--n` beats to a
+ * pass, a whole number of them for the delay too (RestEffect.tsx). With each
+ * on its own clock the scene redrew at whatever the monitor runs at. The
+ * keyframes sit on round shares of a pass so that every leg is whole beats.
  */
 .island-fx {
   position: absolute;
@@ -144,14 +171,18 @@
   border-radius: 50%;
   background: #fff;
   opacity: 0;
-  animation: fx-snow var(--t) linear var(--d) infinite;
+  animation:
+    fx-snow var(--t) steps(calc(var(--n) / 2)) var(--d) infinite,
+    fx-snow-fade var(--t) steps(calc(var(--n) / 10)) var(--d) infinite;
 }
 @keyframes fx-snow {
-  0%   { opacity: 0; transform: translate(0, 0); }
-  12%  { opacity: var(--o); }
+  0%   { transform: translate(0, 0); }
   50%  { transform: translate(var(--dx), calc(50cqh + 2px)); }
-  82%  { opacity: var(--o); }
-  100% { opacity: 0; transform: translate(0, calc(100cqh + 2px)); }
+  100% { transform: translate(0, calc(100cqh + 2px)); }
+}
+@keyframes fx-snow-fade {
+  0%, 100% { opacity: 0; }
+  10%, 80% { opacity: var(--o); }
 }
 [data-fx="snow"] > b {
   inset-inline: 0;
@@ -175,7 +206,7 @@
   background: linear-gradient(rgba(205, 228, 255, 0), rgba(215, 235, 255, 0.95));
   opacity: calc(0.35 + var(--o));
   rotate: 8deg;
-  animation: fx-rain var(--t) linear var(--d) infinite;
+  animation: fx-rain var(--t) steps(var(--n)) var(--d) infinite;
 }
 @keyframes fx-rain {
   from { transform: translate(0, 0); }
@@ -190,11 +221,14 @@
   border-radius: 50%;
   border: 1px solid rgba(205, 228, 255, 0.85);
   opacity: 0;
-  animation: fx-ripple var(--t) ease-out var(--d) infinite;
+  animation: fx-ripple var(--t) steps(calc(var(--n) / 10)) var(--d) infinite;
 }
 @keyframes fx-ripple {
-  0%       { opacity: 0.9; transform: scale(0.2); }
-  45%, 100% { opacity: 0; transform: scale(1.5); }
+  0%        { opacity: 0.9; transform: scale(0.2); }
+  10%       { opacity: 0.56; transform: scale(0.69); }
+  20%       { opacity: 0.29; transform: scale(1.08); }
+  30%       { opacity: 0.1; transform: scale(1.35); }
+  40%, 100% { opacity: 0; transform: scale(1.5); }
 }
 [data-fx="rain"] > b {
   inset-inline: 0;
@@ -211,19 +245,21 @@
   height: 9px;
   background: color-mix(in oklch, #1d8cf0 78%, var(--accent));
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 10' preserveAspectRatio='none'%3E%3Cpath d='M0 4Q12 0 24 4T48 4V10H0z'/%3E%3C/svg%3E") 0 0 / 48px 100% repeat-x;
-  animation: fx-swell 5s linear infinite;
+  animation: fx-swell 5s steps(75) infinite;
 }
 [data-fx="ocean"] > s:nth-child(1) {
   height: 12px;
   opacity: 0.35;
   background: color-mix(in oklch, #38bdf8 70%, var(--accent));
-  animation-duration: 7.5s;
+  animation-duration: 7.6s;
+  animation-timing-function: steps(114);
   animation-direction: reverse;
 }
 [data-fx="ocean"] > s:nth-child(2) {
   height: 10px;
   opacity: 0.55;
-  animation-duration: 5.5s;
+  animation-duration: 5.6s;
+  animation-timing-function: steps(84);
   translate: -17px 0;
 }
 [data-fx="ocean"] > s:nth-child(3) {
@@ -231,6 +267,7 @@
   opacity: 0.9;
   background: color-mix(in oklch, #0b5fd0 80%, var(--accent));
   animation-duration: 3.8s;
+  animation-timing-function: steps(57);
   translate: -31px 0;
 }
 /* one wavelength is 48px, so sliding by exactly that loops without a seam */
@@ -248,12 +285,14 @@
   background: #ffc46b;
   box-shadow: 0 0 3px 1px rgba(255, 120, 30, 0.8);
   opacity: 0;
-  animation: fx-ember var(--t) ease-out var(--d) infinite;
+  animation: fx-ember var(--t) steps(calc(var(--n) / 10)) var(--d) infinite;
 }
 @keyframes fx-ember {
   0%   { opacity: 0; transform: translate(0, 0) scale(1); }
-  15%  { opacity: var(--o); }
-  60%  { transform: translate(calc(var(--dx) * 0.6), -16px) scale(0.85); }
+  20%  { opacity: var(--o); transform: translate(calc(var(--dx) * 0.31), -8.3px) scale(0.92); }
+  40%  { opacity: calc(var(--o) * 0.56); transform: translate(calc(var(--dx) * 0.52), -13.9px) scale(0.87); }
+  60%  { opacity: calc(var(--o) * 0.25); transform: translate(calc(var(--dx) * 0.64), -17px) scale(0.82); }
+  80%  { opacity: calc(var(--o) * 0.06); transform: translate(calc(var(--dx) * 0.89), -24px) scale(0.52); }
   100% { opacity: 0; transform: translate(var(--dx), -27px) scale(0.4); }
 }
 [data-fx="embers"] > b {
@@ -261,12 +300,13 @@
   bottom: 0;
   height: 14px;
   background: radial-gradient(60% 100% at 50% 100%, rgba(255, 110, 25, 0.5), transparent);
-  animation: fx-flicker 2.6s ease-in-out infinite alternate;
+  animation: fx-flicker 2.6667s steps(10) infinite alternate;
 }
 @keyframes fx-flicker {
   0%   { opacity: 0.55; }
-  35%  { opacity: 0.9; }
-  60%  { opacity: 0.65; }
+  25%  { opacity: 0.9; }
+  50%  { opacity: 0.65; }
+  75%  { opacity: 0.8; }
   100% { opacity: 1; }
 }
 
@@ -280,16 +320,27 @@
   background: #e6ff8a;
   box-shadow: 0 0 4px 1.5px rgba(205, 255, 90, 0.7);
   animation:
-    fx-wander var(--t) ease-in-out var(--d) infinite alternate,
-    fx-blink calc(var(--t) / 2.5) ease-in-out var(--d) infinite;
+    fx-wander var(--t) steps(calc(var(--n) / 24)) var(--d) infinite alternate,
+    fx-blink calc(var(--t) / 3) steps(calc(var(--n) / 24)) var(--d) infinite;
 }
+/* between its turns it slows and gathers pace again: the keyframes between them */
 @keyframes fx-wander {
-  33% { transform: translate(calc(var(--dx) * 0.4), var(--dy)); }
-  66% { transform: translate(calc(var(--dx) * -0.3), calc(var(--dy) * -0.6)); }
-  100% { transform: translate(var(--dx), calc(var(--dy) * 0.3)); }
+  8.333%  { transform: translate(calc(var(--dx) * 0.0586), calc(var(--dy) * 0.146)); }
+  16.67%  { transform: translate(calc(var(--dx) * 0.2), calc(var(--dy) * 0.5)); }
+  25%     { transform: translate(calc(var(--dx) * 0.341), calc(var(--dy) * 0.854)); }
+  33.33%  { transform: translate(calc(var(--dx) * 0.4), calc(var(--dy) * 1)); }
+  41.67%  { transform: translate(calc(var(--dx) * 0.297), calc(var(--dy) * 0.766)); }
+  50%     { transform: translate(calc(var(--dx) * 0.05), calc(var(--dy) * 0.2)); }
+  58.33%  { transform: translate(calc(var(--dx) * -0.197), calc(var(--dy) * -0.366)); }
+  66.67%  { transform: translate(calc(var(--dx) * -0.3), calc(var(--dy) * -0.6)); }
+  75%     { transform: translate(calc(var(--dx) * -0.11), calc(var(--dy) * -0.468)); }
+  83.33%  { transform: translate(calc(var(--dx) * 0.35), calc(var(--dy) * -0.15)); }
+  91.67%  { transform: translate(calc(var(--dx) * 0.81), calc(var(--dy) * 0.168)); }
+  100%    { transform: translate(calc(var(--dx) * 1), calc(var(--dy) * 0.3)); }
 }
 @keyframes fx-blink {
   0%, 100% { opacity: 0.1; }
+  25%, 75% { opacity: calc(var(--o) * 0.5 + 0.05); }
   50%      { opacity: var(--o); }
 }
 [data-fx="fireflies"] > b { display: none; }

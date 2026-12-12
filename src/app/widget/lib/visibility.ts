@@ -1,24 +1,13 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+import { isSeen, onSeen } from "@/shared/lib/seen";
 
 /**
- * Whether this widget's frame is actually on screen.
+ * Whether anybody can see this widget.
  *
- * Widget windows are never minimised — they sit pinned to the desktop — but
- * Windows' occlusion tracking marks a fully covered window hidden, and
- * Chromium turns that into a `visibilitychange`. When it fires there is no
- * point animating a clock nobody can see; when it does not, this stays `true`
- * and every timer behaves exactly as it did before.
+ * Widget windows are never minimised: they sit pinned to the desktop, under
+ * whatever is being worked in. While something covers one completely there is
+ * no point animating it or asking for news nobody can read.
  */
 export function usePageVisible(): boolean {
-  const [visible, setVisible] = useState(
-    () => typeof document === "undefined" || document.visibilityState !== "hidden",
-  );
-
-  useEffect(() => {
-    const read = () => setVisible(document.visibilityState !== "hidden");
-    document.addEventListener("visibilitychange", read);
-    return () => document.removeEventListener("visibilitychange", read);
-  }, []);
-
-  return visible;
+  return useSyncExternalStore(onSeen, isSeen);
 }

@@ -5,6 +5,7 @@ import { useWidgetConfig } from "../prefs";
 import { useMarkets } from "../data/useRemote";
 import { percent, price } from "../lib/format";
 import { bySize, isSm } from "../lib/scale";
+import { usePageVisible } from "../lib/visibility";
 import type { WidgetBodyProps } from "./props";
 import { useT } from "../i18n";
 import type { Asset } from "@/shared/ipc/commands";
@@ -49,12 +50,13 @@ export default function MarketsWidget({ size }: WidgetBodyProps) {
 
   // step the lead through the watchlist
   const [turn, setTurn] = useState(0);
+  const visible = usePageVisible();
   const cycling = cfg.layout === "featured" && cfg.rotate && assets.length > 1;
   useEffect(() => {
-    if (!cycling) return;
+    if (!cycling || !visible) return;
     const id = setInterval(() => setTurn((n) => n + 1), Math.max(3, cfg.rotateSec) * 1000);
     return () => clearInterval(id);
-  }, [cycling, cfg.rotateSec]);
+  }, [cycling, visible, cfg.rotateSec]);
   const start = cycling ? turn % assets.length : 0;
   const rows = [...assets.slice(start), ...assets.slice(0, start)];
 

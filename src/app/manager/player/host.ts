@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { t } from "@/app/manager/i18n";
+import { allowFirstPlay } from "../lib/firstPlay";
 import { useApp } from "../store";
 import { isTauri } from "@/shared/lib/env";
 import {
@@ -202,6 +203,7 @@ function ramp(g: GainNode, from: number, to: number, seconds: number) {
 function deck(i: number): Deck {
   if (decks[i]) return decks[i];
   const el = new Audio();
+  allowFirstPlay(el);
   // served from music.localhost: without CORS, Web Audio would hear silence
   el.crossOrigin = "anonymous";
   el.preload = "auto";

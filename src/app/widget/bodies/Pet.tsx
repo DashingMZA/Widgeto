@@ -194,7 +194,7 @@ export default function PetWidget({ size }: WidgetBodyProps) {
         {asleep && (
           <span
             className="dim pointer-events-none absolute text-[12px] font-bold"
-            style={{ left: "68%", bottom: "62%", animation: "pet-zzz 2.6s ease-in-out infinite" }}
+            style={{ left: "68%", bottom: "62%", animation: "pet-zzz 2.592s steps(12) infinite" }}
           >
             z
           </span>
@@ -207,8 +207,8 @@ export default function PetWidget({ size }: WidgetBodyProps) {
             maxHeight: bySize(size, 84, 118, 150),
             transformOrigin: "50% 92%",
             animation: asleep
-              ? "pet-breathe-slow 4.6s ease-in-out infinite"
-              : "pet-breathe 2.9s ease-in-out infinite",
+              ? "pet-breathe-slow 4.608s steps(8) infinite"
+              : "pet-breathe 2.88s steps(5) infinite",
           }}
         >
           <g
@@ -369,7 +369,7 @@ function Tail({ species, deep, still }: { species: Species; deep: string; still:
       strokeLinecap="round"
       style={{
         transformOrigin: "76px 74px",
-        animation: still ? "none" : "pet-tail 2.2s ease-in-out infinite",
+        animation: still ? "none" : "pet-tail 2.304s steps(4) infinite",
       }}
     />
   );

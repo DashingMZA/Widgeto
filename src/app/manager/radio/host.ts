@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { t } from "@/app/manager/i18n";
+import { allowFirstPlay } from "../lib/firstPlay";
 import { useApp } from "../store";
 import { isTauri } from "@/shared/lib/env";
 import { radioClick, radioNowTitle } from "@/shared/ipc/commands";
@@ -52,6 +53,7 @@ function changed() {
 function player() {
   if (audio) return audio;
   const a = new Audio();
+  allowFirstPlay(a);
   a.preload = "none";
   a.addEventListener("playing", () => {
     clearTimeout(startTimer);

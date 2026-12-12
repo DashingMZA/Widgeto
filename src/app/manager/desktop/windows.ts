@@ -120,8 +120,27 @@ export async function closeWidgetWindow(kind: WidgetKind) {
   await (await wv(labelFor(kind)))?.close();
 }
 
-/** In-flight glides, one per window, so a new target cancels the old one. */
-const glides = new Map<WidgetKind, number>();
+/** In-flight glides, one per window: how to stop each, so a new target cancels the old one. */
+const glides = new Map<WidgetKind, () => void>();
+
+/**
+ * The next frame. A hidden page gets none, and the manager is hidden most of
+ * the time it moves widgets about (the tray, a monitor coming or going), so a
+ * timer stands in when no frame comes. Returns how to call it off.
+ */
+function onFrame(fn: () => void): () => void {
+  const off = () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+  };
+  const run = () => {
+    off();
+    fn();
+  };
+  const frame = requestAnimationFrame(run);
+  const timer = setTimeout(run, document.hidden ? 16 : 50);
+  return off;
+}
 
 /** How long a widget takes to travel to a position it was given, not dragged. */
 const GLIDE_MS = 320;
@@ -144,11 +163,8 @@ export async function moveWidgetWindow(kind: WidgetKind, x: number, y: number, a
   if (!win) return;
   const { LogicalPosition } = await import("@tauri-apps/api/dpi");
 
-  const running = glides.get(kind);
-  if (running !== undefined) {
-    cancelAnimationFrame(running);
-    glides.delete(kind);
-  }
+  glides.get(kind)?.();
+  glides.delete(kind);
 
   const to = { x: Math.round(x), y: Math.round(y) };
   const place = async (p: { x: number; y: number }) =>
@@ -177,9 +193,9 @@ export async function moveWidgetWindow(kind: WidgetKind, x: number, y: number, a
         resolve();
         return;
       }
-      glides.set(kind, requestAnimationFrame(step));
+      glides.set(kind, onFrame(step));
     };
-    glides.set(kind, requestAnimationFrame(step));
+    glides.set(kind, onFrame(step));
   });
 }
 

@@ -14,6 +14,7 @@ mod ai_cli;
 mod audio;
 mod bluetooth;
 mod clip;
+mod covered;
 mod island;
 mod library;
 mod lyrics;
@@ -26,6 +27,8 @@ mod workbench;
 mod shot;
 mod system;
 mod toggles;
+
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -106,11 +109,53 @@ fn set_startup_prefs(
 /// the page it is gone, but we know exactly when we do it.
 fn show_manager(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
+        // first, so the window does not come up empty
+        PARKED.store(false, Ordering::SeqCst);
+        rest_manager(&w);
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
         let _ = w.emit_to("main", "manager:visible", true);
     }
+}
+
+/// Put the manager away in the tray.
+fn park_manager(w: &tauri::WebviewWindow) {
+    let _ = w.hide();
+    let _ = w.emit_to("main", "manager:visible", false);
+    PARKED.store(true, Ordering::SeqCst);
+    rest_manager(w);
+}
+
+/// The manager is in the tray.
+static PARKED: AtomicBool = AtomicBool::new(false);
+/// Its page has something to do there that a hidden page is not allowed.
+static AWAKE: AtomicBool = AtomicBool::new(false);
+
+/// Asked for by the page while its first sound loads (see firstPlay.ts).
+#[tauri::command]
+fn manager_awake(app: tauri::AppHandle, on: bool) {
+    AWAKE.store(on, Ordering::SeqCst);
+    if let Some(w) = app.get_webview_window("main") {
+        rest_manager(&w);
+    }
+}
+
+/// Let go of what the manager's page is drawn on while nobody can see it.
+///
+/// Hiding the window does not do that: the page counts as visible until its
+/// webview is told otherwise, and keeps its surfaces, megabytes of them once
+/// the window has been maximised. Scripts run on as before, the radio and the
+/// music player among them (see the timer flags in `tune_webview`), but there
+/// are no animation frames.
+fn rest_manager(w: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    let _ = w.with_webview(|view| {
+        let seen = !PARKED.load(Ordering::SeqCst) || AWAKE.load(Ordering::SeqCst);
+        let _ = unsafe { view.controller().SetIsVisible(seen) };
+    });
+    #[cfg(not(windows))]
+    let _ = w;
 }
 
 /// The tray menu's items, kept so their labels can follow the UI language.
@@ -192,6 +237,11 @@ fn manager_open_settings(app: tauri::AppHandle, tab: String) {
 /// The trade is isolation: one renderer means a crash takes every widget with
 /// it rather than one tile. For a read-mostly widget board that is worth it.
 ///
+/// `NetworkServiceInProcess2` runs Chromium's network service inside its
+/// browser process instead of a process of its own. The pages here load from
+/// the app itself, with little more than radio streams and cover pictures from
+/// outside, and the process was 10 MB of doing next to nothing.
+///
 /// Deliberately no `--js-flags=--max-old-space-size`: capping the heap made
 /// sense per-window, but that one renderer now hosts every widget, and a cap
 /// sized for one tile would be an out-of-memory crash for thirteen.
@@ -205,14 +255,24 @@ fn tune_webview() {
     const ARGS: &str = concat!(
         "--process-per-site",
         " --disable-features=Translate,BackForwardCache,AcceptCHFrame,",
-        "MediaRouter,OptimizationHints,InterestFeedContentSuggestions,",
+        "MediaRouter,OptimizationHints,InterestFeedContentSuggestions,IntensiveWakeUpThrottling,",
         // the radio plays in the manager's webview; left on, Chromium would
         // publish it as a media session and it would show up twice — once as
         // "system media" and once as the radio itself
         "HardwareMediaKeyHandling",
+        " --enable-features=NetworkServiceInProcess2",
         // the radio is started by an event from another window, never by a
         // click inside the manager's own document
         " --autoplay-policy=no-user-gesture-required",
+        // the manager keeps time, radio and music from the tray, where its
+        // page is hidden (see `rest_manager`): its timers stay on time there
+        " --disable-background-timer-throttling",
+        " --disable-renderer-backgrounding",
+        // a webview draws its first frame at the browser's own default window
+        // size, half the screen, if it beats the window to it, and the surface
+        // made for that one frame is never given back: up to 4 MB for every
+        // widget that lost the race. Starting small, it only ever grows.
+        " --window-size=200,200",
         " --disable-background-networking",
         " --disable-sync",
         " --disable-breakpad",
@@ -315,6 +375,8 @@ pub fn run() {
             ai_cli::ai_cli_login,
             ai::clipboard_text,
             manager_open_settings,
+            manager_awake,
+            covered::window_covered,
             glass::widget_glass,
             glass::island_glass,
             audio::volume_get,
@@ -410,6 +472,7 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle();
             notify::serve(handle.clone());
+            covered::watch(handle);
 
             // English until the manager says otherwise (`set_tray_language`)
             let [l_open, l_show, l_hide, l_tuck, l_stop, l_quit] = tray_labels("en");
@@ -482,8 +545,7 @@ pub fn run() {
                     music::open_paths(handle, songs);
                 }
                 if from_login || playing || read_startup_prefs().contains("\"startInTray\":true") {
-                    let _ = w.hide();
-                    let _ = w.emit_to("main", "manager:visible", false);
+                    park_manager(&w);
                 }
             }
             Ok(())
@@ -503,8 +565,9 @@ pub fn run() {
             if window.label() == "main" {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
-                    let _ = window.hide();
-                    let _ = window.emit_to("main", "manager:visible", false);
+                    if let Some(w) = window.get_webview_window("main") {
+                        park_manager(&w);
+                    }
                 }
             }
         })

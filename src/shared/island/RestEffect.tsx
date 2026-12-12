@@ -21,10 +21,19 @@ const COUNT: Record<Exclude<IslandEffect, "none" | "ocean" | "weather">, number>
   fireflies: 7,
 };
 
+/** The beat every particle moves on, a second. */
+const BEATS = 30;
+/**
+ * A pass is a whole number of these, so that every leg of its keyframes, and
+ * every step of a leg, falls on the beat (island-rest.css).
+ */
+const PASS: Record<keyof typeof COUNT, number> = { snow: 10, rain: 1, embers: 10, fireflies: 24 };
+
 /**
  * One particle's numbers, as CSS variables: where across it starts, how big,
- * how bright, how long a pass takes, how far it drifts. Delays are negative so
- * the scene is already under way when it appears, not starting from empty.
+ * how bright, how long a pass takes (and how many beats that is), how far it
+ * drifts. Delays are negative so the scene is already under way when it
+ * appears, not starting from empty.
  */
 function particles(effect: keyof typeof COUNT) {
   const rnd = seeded(effect.length * 7919);
@@ -32,14 +41,16 @@ function particles(effect: keyof typeof COUNT) {
   return Array.from({ length: n }, (_, i) => {
     const t =
       effect === "rain" ? 0.55 + rnd() * 0.35 : effect === "snow" ? 3.2 + rnd() * 3 : effect === "embers" ? 2.2 + rnd() * 1.8 : 4 + rnd() * 4;
+    const beats = Math.round((t * BEATS) / PASS[effect]) * PASS[effect];
     return {
       // spread evenly, then jittered, so they never bunch up at one end
       "--x": `${((i + 0.2 + rnd() * 0.6) / n) * 100}%`,
       "--y": `${35 + rnd() * 55}%`,
       "--s": effect === "rain" ? `${5 + rnd() * 5}px` : `${1 + rnd() * 1.6}px`,
       "--o": `${0.35 + rnd() * 0.55}`,
-      "--t": `${t.toFixed(2)}s`,
-      "--d": `${(-rnd() * t).toFixed(2)}s`,
+      "--n": beats,
+      "--t": `${beats / BEATS}s`,
+      "--d": `${-Math.floor(rnd() * beats) / BEATS}s`,
       "--dx": `${((rnd() - 0.5) * (effect === "fireflies" ? 26 : effect === "rain" ? 4 : 12)).toFixed(1)}px`,
       "--dy": `${((rnd() - 0.5) * 12).toFixed(1)}px`,
     } as CSSProperties;

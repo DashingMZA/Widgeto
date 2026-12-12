@@ -85,18 +85,52 @@ export function useSettled<T>(value: T, ms: number): T {
   return settled;
 }
 
-/** Re-renders every `ms`, aligned to the wall clock. */
-export function useNow(ms = 1000, active = true) {
+/**
+ * While nothing shows or counts seconds, how often the time is read anyway.
+ * Not a whole minute: after the PC has slept, a timer picks up where it
+ * stopped, and a reminder should not wait out the rest of a long one.
+ */
+const IDLE_MS = 10_000;
+
+/**
+ * The island's one clock. Everything it draws hangs off this, so it reads the
+ * time only as often as something needs it: every second while `until` is told
+ * so, otherwise every ten, and always at `next`, the moment something is due.
+ * Both fall on the wall clock's own seconds, so a minute turns when it should.
+ */
+export function useClock() {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    let t: ReturnType<typeof setTimeout>;
-    const tick = () => {
+  const plan = useRef({ seconds: false, next: Infinity });
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const arm = useCallback(() => {
+    clearTimeout(timer.current);
+    const at = Date.now();
+    const { seconds, next } = plan.current;
+    const step = seconds ? 1000 : IDLE_MS;
+    const wait = Math.min(step - (at % step), Math.max(0, next - at)) + 5;
+    timer.current = setTimeout(() => {
       setNow(Date.now());
-      t = setTimeout(tick, ms - (Date.now() % ms) + 5);
-    };
-    t = setTimeout(tick, ms - (Date.now() % ms) + 5);
-    return () => clearTimeout(t);
-  }, [ms, active]);
-  return now;
+      arm();
+    }, wait);
+  }, []);
+
+  useEffect(() => {
+    arm();
+    return () => clearTimeout(timer.current);
+  }, [arm]);
+
+  const until = useCallback(
+    (seconds: boolean, next: number) => {
+      const was = plan.current;
+      if (was.seconds === seconds && was.next === next) return;
+      plan.current = { seconds, next };
+      // what starts counting now must not start from a time ten seconds old
+      if (seconds && !was.seconds) setNow(Date.now());
+      arm();
+    },
+    [arm],
+  );
+
+  return { now, until };
 }

@@ -139,7 +139,7 @@ function Equalizer({ playing, height }: { playing: boolean; height: number }) {
   return (
     <span className={`music-eq inline-flex items-end gap-[2px] ${playing ? "" : "is-paused"}`} style={{ height }}>
       {[0.9, 0.55, 1, 0.7].map((h, i) => (
-        <span key={i} style={{ height: `${h * 100}%`, animationDelay: `${i * -0.23}s` }} />
+        <span key={i} style={{ height: `${h * 100}%`, animationDelay: `${i * -0.225}s` }} />
       ))}
     </span>
   );

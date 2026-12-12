@@ -55,9 +55,17 @@ export function useFocus(cfg: IslandConfig["focus"], onDone: (mode: FocusMode) =
 
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
-  }, [running]);
+    // once a second, as the number of seconds left changes
+    let t: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const at = Date.now();
+      setNow(at);
+      const over = s.endAt! - at;
+      t = setTimeout(tick, over > 0 ? (over % 1000 || 1000) + 5 : 250);
+    };
+    tick();
+    return () => clearTimeout(t);
+  }, [running, s.endAt]);
 
   const doneRef = useRef(onDone);
   doneRef.current = onDone;

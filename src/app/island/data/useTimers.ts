@@ -53,9 +53,10 @@ export const leftOf = (c: Countdown, now: number) =>
 /**
  * Kitchen timers and a stopwatch for the Focus tab, beside the focus timer.
  * Several countdowns can run at once; each one that runs out calls `onDone`
- * with how long it was set for.
+ * with how long it was set for. `tenths` is whether the stopwatch's own face
+ * is showing: the pill only counts its seconds.
  */
-export function useTimers(now: number, onDone: (seconds: number) => void) {
+export function useTimers(now: number, tenths: boolean, onDone: (seconds: number) => void) {
   const [s, setS] = useState<Saved>(load);
 
   useEffect(() => {
@@ -66,14 +67,14 @@ export function useTimers(now: number, onDone: (seconds: number) => void) {
     }
   }, [s]);
 
-  // a running stopwatch wants tenths; countdowns are fine with the island's own second
+  // a stopwatch being watched wants tenths; countdowns are fine with the island's own second
   const [fine, setFine] = useState(now);
   const watchRunning = s.watch.startAt !== null;
   useEffect(() => {
-    if (!watchRunning) return;
+    if (!watchRunning || !tenths) return;
     const t = setInterval(() => setFine(Date.now()), 100);
     return () => clearInterval(t);
-  }, [watchRunning]);
+  }, [watchRunning, tenths]);
 
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
