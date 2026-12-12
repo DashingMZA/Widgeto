@@ -60,7 +60,8 @@ export const DEFAULT_CONFIG = {
   },
   network: { refreshSec: 2 },
   battery: { refreshSec: 20 },
-  pet: { name: "Mochi", hue: 320, species: "cat" as "cat" | "bun" | "blob" | "fox" },
+  /** `hue` is null for the animal's own colours, or 0–359 for a colour of your own */
+  pet: { name: "Mochi", hue: null as number | null, species: "cat" as "cat" | "bun" | "blob" | "fox" },
   countdown: { nowruz: true, dates: [], island: true } as CountdownConfig,
 } satisfies Record<WidgetKind, object>;
 

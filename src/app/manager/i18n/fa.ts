@@ -771,6 +771,8 @@ export default {
   "On its Today tab, and as a pop-out on the day. The widget can stay off.": "در زبانه‌ی امروز، و با یک اعلان در همان روز. لازم نیست ویجت روشن باشد.",
   "Days to Nowruz, birthdays and your dates on the Today tab, and a pop-out on the day. The widget can stay off.": "روزهای مانده تا نوروز، تولدها و تاریخ‌های شما در زبانه‌ی امروز، و یک اعلان در همان روز. لازم نیست ویجت روشن باشد.",
   "Edit dates": "ویرایش تاریخ‌ها",
+  "Natural colours": "رنگ‌های طبیعی",
+  "The animal's own coat. Turn it off to pick a colour.": "رنگ خود حیوان. برای انتخاب رنگ دلخواه خاموشش کنید.",
   "Type the year in full, like {year}.": "سال را کامل بنویسید، مثل {year}.",
   "That day has already passed.": "آن روز گذشته است.",
   "That year has not come yet.": "آن سال هنوز نرسیده است.",

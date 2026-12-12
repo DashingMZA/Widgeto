@@ -2,6 +2,7 @@ import { memo, type ReactNode } from "react";
 import type { WidgetKind } from "@/shared/types/widget";
 import { configOf } from "@/shared/widgets/config";
 import { upcoming, waited } from "@/shared/countdown/next";
+import { PetArt } from "@/shared/pet/PetArt";
 import { lookOf } from "@/shared/widgets/kinds";
 import { digits } from "@/shared/i18n/format";
 import { cn } from "@/app/manager/ui";
@@ -321,32 +322,11 @@ const FACE: Record<WidgetKind, (p: FaceProps) => ReactNode> = {
   ),
 
   pet: ({ config }) => {
-    const c = configOf("pet", config);
-    const body = `hsl(${c.hue} 70% 66%)`;
-    const ears =
-      c.species === "bun" ? (
-        <>
-          <rect x="32" y="12" width="12" height="34" rx="6" />
-          <rect x="56" y="12" width="12" height="34" rx="6" />
-        </>
-      ) : c.species === "blob" ? null : (
-        <>
-          <path d={c.species === "fox" ? "M24 46 22 16 46 34Z" : "M27 44 27 22 46 34Z"} />
-          <path d={c.species === "fox" ? "M76 46 78 16 54 34Z" : "M73 44 73 22 54 34Z"} />
-        </>
-      );
+    const { species, hue } = configOf("pet", config);
     return (
-      <>
-        <g fill={body}>
-          {ears}
-          <ellipse cx="50" cy="58" rx="29" ry="26" />
-        </g>
-        <g fill="#0a0a0b">
-          <circle cx="40" cy="55" r="3.4" />
-          <circle cx="60" cy="55" r="3.4" />
-        </g>
-        <path d="M45 64q5 5 10 0" fill="none" stroke="#0a0a0b" strokeWidth="2.2" strokeLinecap="round" />
-      </>
+      <g transform="translate(9 9) scale(0.82)">
+        <PetArt species={species} hue={hue} />
+      </g>
     );
   },
 
