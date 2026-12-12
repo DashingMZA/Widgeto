@@ -35,7 +35,8 @@ interface Deck {
   dur: number;
   /** a live stream, with no timeline to seek in */
   live: boolean;
-  pos: number;
+  /** the playhead at `now`, in seconds */
+  positionAt: (now: number) => number;
   canSeek: boolean;
   seek: (sec: number) => void;
   /** null when the player does not say */
@@ -46,7 +47,7 @@ interface Deck {
 }
 
 /** Widgeto's own player. */
-function ownDeck(player: PlayerRemote, now: number, t: ReturnType<typeof useT>): Deck {
+function ownDeck(player: PlayerRemote, t: ReturnType<typeof useT>): Deck {
   const s = player.state;
   const song = s.current;
   const any = s.queue.length > 0;
@@ -59,7 +60,7 @@ function ownDeck(player: PlayerRemote, now: number, t: ReturnType<typeof useT>):
     error: s.error,
     dur: s.durationSec,
     live: false,
-    pos: player.positionAt(now),
+    positionAt: player.positionAt,
     canSeek: !!song && s.durationSec > 0,
     seek: (sec) => player.send({ type: "seek", sec }),
     shuffle: s.shuffle,
@@ -72,7 +73,7 @@ function ownDeck(player: PlayerRemote, now: number, t: ReturnType<typeof useT>):
 const REPEAT_OF = { none: "off", list: "all", track: "one" } as const;
 
 /** Another app's song, through Windows' media session. */
-function systemDeck(track: Track, now: number, t: ReturnType<typeof useT>): Deck {
+function systemDeck(track: Track, t: ReturnType<typeof useT>): Deck {
   const m = track.media!;
   // a flag the player did not send means "probably fine", not "disabled"
   const can = (flag: boolean | null | undefined) => flag !== false;
@@ -85,7 +86,7 @@ function systemDeck(track: Track, now: number, t: ReturnType<typeof useT>): Deck
     error: null,
     dur: m.durationSec ?? 0,
     live: !m.durationSec,
-    pos: track.positionAt(now),
+    positionAt: track.positionAt,
     canSeek: can(m.canSeek),
     seek: (sec) => track.seek(sec),
     shuffle: m.shuffle ?? null,
@@ -110,7 +111,6 @@ export interface MusicPanelProps {
   ownLyrics: IslandLyrics;
   /** reduced motion */
   calm: boolean;
-  now: number;
   volume: VolumeCtl;
   /** scrolling over the card turns the volume */
   wheelVolume: boolean;
@@ -133,11 +133,11 @@ const SCROLLS = ".island-ask-scroll, .island-lyrics";
  * switch only; another app's song is just the card.
  */
 export function MusicPanel({
-  music, player, track, lyrics, ownLyrics, calm, now, volume, wheelVolume, musicSwitch, onFocusChange,
+  music, player, track, lyrics, ownLyrics, calm, volume, wheelVolume, musicSwitch, onFocusChange,
 }: MusicPanelProps) {
   const t = useT();
   const own = music.src === "own";
-  const deck = own ? ownDeck(player, now, t) : systemDeck(track, now, t);
+  const deck = own ? ownDeck(player, t) : systemDeck(track, t);
   const lyr = own ? ownLyrics : lyrics;
   const lyricsKey = own ? `own:${player.state.current?.id ?? ""}` : track.key;
   const open = music.listOpen;
@@ -284,12 +284,23 @@ function Titles({ deck, big }: { deck: Deck; big?: boolean }) {
   );
 }
 
+/** How often the seek bar moves; small steps, so it runs rather than ticks. */
+const SEEK_TICK = 250;
+
 /** Drag to seek, the times either side. */
 function Seek({ deck, children }: { deck: Deck; children?: ReactNode }) {
   const t = useT();
   const [scrub, setScrub] = useState<number | null>(null);
+  // its own clock: the island's once-a-second `now` is older than a fresh
+  // reading, which made the bar step back and forth
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!deck.playing) return;
+    const id = setInterval(() => setTick((n) => n + 1), SEEK_TICK);
+    return () => clearInterval(id);
+  }, [deck.playing]);
   const dur = deck.dur;
-  const pos = scrub !== null ? scrub * dur : deck.pos;
+  const pos = scrub !== null ? scrub * dur : deck.positionAt(Date.now());
   return (
     <div dir="ltr" className="flex items-center gap-2.5 text-[10px] font-semibold tabular-nums text-white/40">
       <span className={`w-8 ${scrub !== null ? "text-white/85" : ""}`}>{mmss(pos)}</span>
@@ -299,7 +310,7 @@ function Seek({ deck, children }: { deck: Deck; children?: ReactNode }) {
           value={dur > 0 ? pos / dur : 0}
           colour={deck.tint ?? "#fff"}
           disabled={!deck.canSeek || dur <= 0}
-          glide="1s linear"
+          glide={`${SEEK_TICK}ms linear`}
           onChange={setScrub}
           onCommit={(f) => {
             setScrub(null);

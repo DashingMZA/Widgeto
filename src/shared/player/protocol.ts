@@ -142,9 +142,9 @@ export const EMPTY_PLAYER: PlayerState = {
   error: null,
 };
 
-/** Where the song is now, from the last stamp. */
+/** Where the song is now, from the last stamp. A `now` older than the stamp never runs it backwards. */
 export const positionAt = (s: PlayerState, now: number) =>
-  Math.min(s.durationSec || Infinity, s.positionSec + (s.playing ? ((now - s.at) / 1000) * s.rate : 0));
+  Math.min(s.durationSec || Infinity, s.positionSec + (s.playing ? (Math.max(0, now - s.at) / 1000) * s.rate : 0));
 
 /** "Artist · Album", or whichever of them there is. */
 export const byLine = (t: TrackInfo) => [t.artist, t.album].filter(Boolean).join(" · ");

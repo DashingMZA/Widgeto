@@ -384,7 +384,6 @@ export function Expanded(p: ExpandedProps) {
             lyrics={p.lyrics}
             ownLyrics={p.ownLyrics}
             calm={p.calm}
-            now={p.now}
             volume={p.volume}
             wheelVolume={p.wheelVolume}
             musicSwitch={p.musicSwitch}
