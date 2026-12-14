@@ -18,6 +18,7 @@ import {
 import clsx from "clsx";
 import { Cover, Equalizer, Pad } from "./ui";
 import { useInterval } from "../lib/live";
+import { PetArt, type PetPose, type Species } from "./PetArt";
 
 /* ------------------------------------------------------------------ tasks -- */
 
@@ -251,7 +252,15 @@ export function LauncherWidget() {
 
 const MOODS = ["hanging out", "hi there", "happy!", "so happy!!"];
 
+const PETS: { id: Species; label: string; dot: string }[] = [
+  { id: "cat", label: "cat", dot: "#f3a860" },
+  { id: "bun", label: "rabbit", dot: "#cfab8b" },
+  { id: "fox", label: "fox", dot: "#f07f36" },
+  { id: "blob", label: "blob", dot: "#6fd6b4" },
+];
+
 export function PetWidget() {
+  const [kind, setKind] = useState(0);
   const [pets, setPets] = useState(0);
   const [hearts, setHearts] = useState<{ id: number; x: number; drift: number }[]>([]);
   const [bounce, setBounce] = useState(0);
@@ -291,11 +300,15 @@ export function PetWidget() {
   };
 
   const mood = MOODS[Math.min(MOODS.length - 1, recent === 0 ? 0 : recent < 2 ? 2 : 3)];
-  const body = "hsl(318 82% 72%)";
-  const deep = "hsl(318 74% 60%)";
-  const blush = "hsl(318 90% 66%)";
-  const ex = look.x * 2.2;
-  const ey = look.y * 1.6;
+  const glad = recent > 0;
+  const pose: PetPose = {
+    eyes: blink ? "shut" : glad ? "glad" : "open",
+    mouth: glad ? "glad" : "calm",
+    look: { x: look.x * 4, y: look.y * 2.6 },
+    perked: glad || look.x !== 0 || look.y !== 0,
+    asleep: false,
+    tail: glad ? "fast" : "slow",
+  };
 
   return (
     <div
@@ -314,7 +327,7 @@ export function PetWidget() {
               {
                 left: `${h.x}%`,
                 top: "22%",
-                color: blush,
+                color: "#f76c9b",
                 "--drift": `${h.drift}px`,
                 animation: "pet-heart 1.1s ease-out forwards",
               } as React.CSSProperties
@@ -325,38 +338,15 @@ export function PetWidget() {
         ))}
         <div key={bounce} style={{ animation: bounce ? "pet-bounce 520ms cubic-bezier(.3,.7,.4,1)" : undefined }}>
           <svg
-            viewBox="0 0 120 110"
-            width={118}
-            height={108}
+            viewBox="0 0 100 100"
+            width={134}
+            height={134}
+            className="overflow-visible"
             style={{ animation: "pet-breathe 3.2s ease-in-out infinite", transformOrigin: "50% 100%" }}
-            aria-label="A small pink cat"
+            role="img"
+            aria-label={`Mochi the ${PETS[kind].label}`}
           >
-            <g style={{ animation: "pet-tail 2.4s ease-in-out infinite", transformOrigin: "92px 84px" }}>
-              <path d="M92 86 C110 84 114 66 106 58" stroke={deep} strokeWidth="9" fill="none" strokeLinecap="round" />
-            </g>
-            <path d="M28 40 L24 12 L46 28 Z" fill={deep} />
-            <path d="M92 40 L96 12 L74 28 Z" fill={deep} />
-            <ellipse cx="60" cy="62" rx="40" ry="38" fill={body} />
-            <ellipse cx="38" cy="96" rx="10" ry="6" fill={deep} />
-            <ellipse cx="82" cy="96" rx="10" ry="6" fill={deep} />
-            <g transform={`translate(${ex} ${ey})`}>
-              {blink ? (
-                <>
-                  <path d="M41 58 q5 4 10 0" stroke="#2a0f24" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-                  <path d="M69 58 q5 4 10 0" stroke="#2a0f24" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-                </>
-              ) : (
-                <>
-                  <ellipse cx="46" cy="57" rx="5" ry="6" fill="#2a0f24" />
-                  <ellipse cx="74" cy="57" rx="5" ry="6" fill="#2a0f24" />
-                  <circle cx="47.6" cy="54.6" r="1.7" fill="#fff" />
-                  <circle cx="75.6" cy="54.6" r="1.7" fill="#fff" />
-                </>
-              )}
-              <path d="M56 68 q4 4 8 0" stroke="#2a0f24" strokeWidth="2" fill="none" strokeLinecap="round" />
-            </g>
-            <ellipse cx="34" cy="70" rx="6" ry="3.6" fill={blush} opacity="0.75" />
-            <ellipse cx="86" cy="70" rx="6" ry="3.6" fill={blush} opacity="0.75" />
+            <PetArt species={PETS[kind].id} hue={null} pose={pose} />
           </svg>
         </div>
       </div>
@@ -367,7 +357,23 @@ export function PetWidget() {
             {pets} {pets === 1 ? "pet" : "pets"}
           </div>
         </div>
-        <span className="dim text-[10.5px] font-medium">{mood}</span>
+        <div className="text-right">
+          <div className="dim text-[10.5px] font-medium">{mood}</div>
+          {/* the four of them, a dot each */}
+          <div className="mt-1 flex justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+            {PETS.map((p, i) => (
+              <button
+                key={p.id}
+                type="button"
+                aria-label={`Show the ${p.label}`}
+                aria-pressed={i === kind}
+                onClick={() => setKind(i)}
+                className="size-2.5 rounded-full transition-transform hover:scale-125"
+                style={{ background: p.dot, boxShadow: i === kind ? "0 0 0 1.5px #fbfbfa, 0 0 0 3px rgba(10,10,11,0.7)" : undefined }}
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

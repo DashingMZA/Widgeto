@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Play, Pause, RotateCcw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Sprout } from "lucide-react";
 import clsx from "clsx";
 import { pad, useNow } from "../lib/hooks";
 import { useInterval } from "../lib/live";
 import { Pad, TickMeter } from "./ui";
+import { yearTurn } from "./nowruz";
 
 /* ------------------------------------------------------------------ clock -- */
 
@@ -219,6 +220,41 @@ export function PomodoroWidget({ autostart = false }: { autostart?: boolean }) {
         <button onClick={() => pick(mode)} className="dim grid size-6 place-items-center" aria-label="Reset">
           <RotateCcw size={12} />
         </button>
+      </div>
+    </Pad>
+  );
+}
+
+/* -------------------------------------------------------------- countdown -- */
+
+const DAY = 86_400_000;
+
+/** Days to the moment the next Jalali year turns, and the real moment under it. */
+export function CountdownWidget() {
+  const now = useNow(60_000);
+  let year = now.getFullYear() - 621;
+  if (yearTurn(year) <= now.getTime()) year++;
+  const turn = yearTurn(year);
+  const when = new Date(turn);
+  const days = Math.round((new Date(when).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / DAY);
+  const passed = 1 - (turn - now.getTime()) / (365.25 * DAY);
+  return (
+    <Pad className="justify-between">
+      <div className="flex items-center gap-1.5">
+        <Sprout size={14} style={{ color: "var(--accent)" }} />
+        <span className="text-[13px] font-semibold">Nowruz {year}</span>
+      </div>
+      <div>
+        <div className="flex items-baseline gap-1.5">
+          <span className="numeral text-[68px] leading-none">{days}</span>
+          <span className="dim text-[15px] font-semibold">{days === 1 ? "day" : "days"}</span>
+        </div>
+        <div className="dim mt-2 text-[11px] font-semibold tabular-nums">
+          {when.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long" })}, {pad(when.getHours())}:{pad(when.getMinutes())}
+        </div>
+      </div>
+      <div className="h-1 overflow-hidden rounded-full bg-white/12">
+        <div className="h-full rounded-full" style={{ width: `${Math.max(2, passed * 100)}%`, background: "var(--accent)" }} />
       </div>
     </Pad>
   );

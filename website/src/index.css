@@ -3,6 +3,14 @@
 /* desktops (a mouse and room to spare) get the full blurs and film grain; phones get cheap gradients */
 @custom-variant fx (@media (pointer: fine) and (min-width: 1024px));
 
+/* the numerals of the Weather tile */
+@font-face {
+  font-family: "Sky Serif";
+  src: url("/fonts/sky-serif.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
 /* Persian: IRANYekan for text, Pelak for headings */
 @font-face {
   font-family: "Pelak";
@@ -228,6 +236,18 @@ html.lenis body {
     font-weight: 620;
     letter-spacing: -0.035em;
     line-height: 1.06;
+  }
+  /* the Weather tile's light serif, with a ring for the degree */
+  .sky-numeral,
+  .sky-side { font-family: "Sky Serif", Georgia, serif; font-variant-numeric: lining-nums; }
+  .sky-numeral { letter-spacing: -0.02em; line-height: 0.74; }
+  .sky-side { line-height: 1.22; margin-bottom: -0.28em; }
+  .sky-degree {
+    width: 0.215em;
+    height: 0.215em;
+    margin: -0.07em 0 0 0.07em;
+    border: 0.042em solid currentColor;
+    border-radius: 50%;
   }
   .numeral {
     font-variant-numeric: tabular-nums;

@@ -17,8 +17,10 @@ sizes, docks, shows and hides them.
 
 ## Features
 
-- **13 real widgets** — Clock, Weather, System, Calendar, Tasks, Now Playing, Notes, Focus Timer,
-  Markets, Quick Launch, Network, Power, and a small animated Pet
+- **14 real widgets** — Clock, Weather, System, Calendar, Tasks, Now Playing, Notes, Focus Timer,
+  Markets, Quick Launch, Network, Power, Countdown, and a small animated Pet
+- **A countdown** to Nowruz, birthdays and your own dates, in the Jalali or the Gregorian calendar,
+  on the desktop, on the island or both; see [Countdown](#countdown)
 - **No widget is faked** — system, network and battery read the real machine; weather and markets
   come from live public data; Notes, Tasks and Calendar are real and local
 - **Auto-dock, alignment guides and four auto-arrange modes** (grid, columns, cascade, ring)
@@ -116,8 +118,8 @@ Five HTML entries, one per window kind, and a hard rule between them: `app/*` ma
 each widget body, since those are lazily loaded and so invisible to an entry walk) and fails if
 anything reaches a package it has no business loading.
 
-The point is memory. A widget window is one of thirteen frames sharing a single renderer, so
-anything it loads it loads thirteen times. Keeping the animation library, Base UI, the store and
+The point is memory. A widget window is one of fourteen frames sharing a single renderer, so
+anything it loads it loads fourteen times. Keeping the animation library, Base UI, the store and
 tailwind-merge out of that graph is worth more than any amount of tidiness, and the guard is what
 keeps them out once they are out.
 
@@ -158,6 +160,19 @@ The island's weather is for **Automatic** (the Weather widget's city, when one w
 or else roughly where this PC is), **My location**, or **A city** of your own, under **Dynamic
 Island → Weather for**. The **Live weather** scene brings rain, snow or fireflies to the closed
 island as the sky does.
+
+## Countdown
+
+The days to what you are waiting for, as a widget and on the island. The island counts whether or
+not the widget is on the desktop: **Dynamic Island → Countdown** switches it, and **Edit dates**
+opens the list.
+
+| What | How |
+|---|---|
+| Nowruz | On from the start. Counted to the moment the year turns, worked out on your PC, with hours, minutes and seconds over the last day |
+| Birthdays | With or without the year. A Jalali birthday comes round on its Jalali day |
+| Your dates | An exam, a trip, an anniversary: once, or every year, in either calendar |
+| On the island | The next one sits on the **Today** tab, with more under **Next days**, and a pop-out says so on the day |
 
 ## Music player
 
@@ -322,12 +337,13 @@ opacity, the arrange modes, the desktop layers.
 | Widget | Settings |
 | ------ | -------- |
 | Quick Launch | Add and remove shortcuts — a site, an `.exe`, a folder, or an `app://` link. Favicons resolve automatically. |
-| Weather | City, resolved by the server's geocoder |
+| Weather | Design (**Words**, or **Sky**: the sky as it is there, by day, at sunrise, at sunset and at night) and city, resolved by the server's geocoder |
+| Countdown | Nowruz on or off, birthdays and dates, and whether the island shows them |
 | Markets | Watchlist, up to six tickers |
 | Clock | Caption text, second hand on/off |
 | Focus Timer | Focus / short / long durations |
 | Notes | Text size |
-| Pet | Species (cat / bun / blob / fox), name and colour |
+| Pet | Species (cat / bun / blob / fox), name, and its natural colours or one of your own |
 
 ## Data layer
 
@@ -362,7 +378,7 @@ response carries `source: "live" | "cache" | "stale"` plus an age, so a tile can
 the last known value. Only a cold cache can fail, and the widget then shows sample data.
 
 On the client the commands are wrapped in TanStack Query (`src/app/widget/data/`), which owns the
-refetch intervals, retries and per-window caching. It is loaded on demand: the six widgets that
+refetch intervals, retries and per-window caching. It is loaded on demand: the widgets that
 never fetch anything never pull the query client into their window at all. **axios is deliberately absent** — with the data
 layer in-process there is no HTTP for it to do; it would only wrap `invoke` in a second cache.
 
@@ -381,7 +397,8 @@ cd src-tauri && cargo test
 ## Design language
 
 Uniform squircle tiles on a square grid, with two circular tiles for contrast. Every tile is either
-flat near-black or flat white — no glass, no glow, no accent wash. There are no section headers or
+flat near-black or flat white — no glass, no glow, no accent wash. The one exception is the Weather
+widget's Sky design, which you choose. There are no section headers or
 uppercase labels: hierarchy comes from type size and weight, so the content *is* the widget. A
 single magenta accent appears sparingly (meter tip, selected day, progress fill).
 
@@ -389,19 +406,18 @@ Recurring elements live in `src/app/widget/ui/`: `Say`/`Muted` for the mixed-wei
 sentences, `TickMeter` for tick-mark meters, `Line` for hairline scrubbers, `Stat` for big numerals
 and `ListRow`/`Swatch` for thumbnail lists.
 
-Tiles are solid by default. Dropping `backdrop-filter` from thirteen always-on windows is also
+Tiles are solid by default. Dropping `backdrop-filter` from fourteen always-on windows is also
 worth real GPU memory; turn tile opacity below 100% in Settings and the blur comes back, and
 Low-memory mode takes it away again.
 
-## The 13 widgets
+## The 14 widgets
 
 Clock · Weather · System · Calendar · Tasks · Now Playing · Notes · Focus Timer · Markets ·
-Quick Launch · Network · Power · **Pet**
+Quick Launch · Network · Power · Countdown · **Pet**
 
-The Pet is a small resident creature in one of four shapes: it breathes and blinks on its own, its
-ears perk up and its eyes follow your cursor, it bounces and throws hearts when you click it, gets
-properly excited (stars, wider grin) if you pet it three times in four seconds, and dozes off after
-a while alone — waking the moment you touch it again.
+The Pet is a small resident creature: a tabby cat, a rabbit, a fox or a drop of jelly, each drawn as
+itself. It breathes and blinks on its own, its ears perk up and its eyes follow your cursor, it bounces and throws hearts when you click it, gets
+properly excited if you pet it three times in four seconds, and lies down to sleep after a while alone — waking the moment you touch it again.
 
 **One of each — widgets cannot be duplicated.** `kind` is the identity, the store holds exactly one
 entry per kind, and adding or removing just flips its `open` flag, so a widget keeps its position
@@ -463,7 +479,7 @@ src/
                         hotkeys, the island's and the capture window's settings
     widgets/catalogue.ts  names and settings panels for every kind
   app/widget/           one window per widget
-    bodies/             the 13 bodies; index.ts holds one dynamic import each
+    bodies/             the 14 bodies; index.ts holds one dynamic import each
     data/               TanStack Query hooks with sample-data fallbacks
     ui/                 shared tile parts
   app/island/           the Dynamic Island: views, pop-out queue, timers, reminders, shelf
@@ -491,12 +507,17 @@ src-tauri/src/
 ## Performance notes
 
 **Memory is dominated by process count, not by code.** Each widget is its own WebView2 renderer and
-each renderer costs roughly 80 MB no matter how little it runs, so thirteen widgets sit near 1 GB.
+each renderer costs roughly 80 MB no matter how little it runs, so fourteen widgets would sit over 1 GB.
 `--process-per-site` (set in `src-tauri/src/lib.rs`) hosts every same-origin window in one Chromium
 renderer instead of one per window, which is by far the biggest lever available without changing
 the architecture — it takes the app from roughly 1.5 GB to under 600 MB. The trade is isolation: one
 renderer means a crash takes every widget with it rather than one tile, which is an acceptable trade
 for a read-mostly widget board.
+
+**What cannot be seen does not run.** A widget covered by other windows stops its animations and its
+polling, and catches up when it can be seen again (`src-tauri/src/covered.rs`). Animations that never
+end move in steps on a shared beat rather than at the monitor's rate, the island reads the time once
+a second only while something needs it, and the manager's window rests while it is in the tray.
 
 Window movement is driven from the frontend via `setPosition`, which is what makes snapping and
 docking possible (a native drag would give up that control). On a slower machine a fast drag may

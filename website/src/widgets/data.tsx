@@ -1,27 +1,49 @@
 import { useId, useState } from "react";
-import { ArrowDown, ArrowUp, CloudSun, TrendingDown, TrendingUp, Zap } from "lucide-react";
-import { useDrift, useHistory } from "../lib/hooks";
-import { Muted, Pad, Say, Stat, TickMeter } from "./ui";
+import { ArrowDown, ArrowUp, TrendingDown, TrendingUp, Zap } from "lucide-react";
+import { useDrift, useHistory, useNow } from "../lib/hooks";
+import { SkyGlyph } from "./sky/SkyGlyph";
+import { SkyScene, type Scene, type Sky, type WeatherIcon } from "./sky/SkyScene";
+import { Pad, Stat, TickMeter } from "./ui";
 
 /* ---------------------------------------------------------------- weather -- */
 
+const FORECAST: { scene: Scene; icon: WeatherIcon; label: string; temp: number; hi: number; lo: number }[] = [
+  { scene: "clouds", icon: "part", label: "Partly cloudy", temp: 16, hi: 21, lo: 13 },
+  { scene: "clear", icon: "sun", label: "Sunny", temp: 22, hi: 27, lo: 19 },
+  { scene: "rain", icon: "rain", label: "Rain", temp: 9, hi: 12, lo: 7 },
+  { scene: "storm", icon: "storm", label: "Thunderstorm", temp: 18, hi: 22, lo: 15 },
+  { scene: "snow", icon: "snow", label: "Snow", temp: -3, hi: 0, lo: -8 },
+];
+
+/** The visitor's own hour, roughly: the app goes by the sun at the place itself. */
+const skyNow = (h: number): Sky => (h === 6 ? "dawn" : h === 18 ? "dusk" : h > 6 && h < 18 ? "day" : "night");
+
+/** The Sky design, at the visitor's hour. A click brings the next kind of weather. */
 export function WeatherWidget() {
+  const [i, setI] = useState(0);
+  const sky = skyNow(useNow(60_000).getHours());
+  const night = sky === "night" || sky === "dusk";
+  const w = FORECAST[i];
   return (
-    <Pad className="justify-center gap-1">
-      <Say>
-        <span className="text-[25px]">21°C</span> <span className="text-[17px]"><Muted>now</Muted></span>
-      </Say>
-      <Say>
-        <span className="text-[17px]"><Muted>in</Muted></span> <span className="text-[25px]">Amsterdam</span>
-      </Say>
-      <Say>
-        <span className="text-[17px]"><Muted>feels</Muted></span> <span className="text-[25px]">20°</span>
-      </Say>
-      <div className="mt-1.5 flex items-center gap-1.5">
-        <CloudSun size={20} strokeWidth={2} className="shrink-0" />
-        <Say className="text-[25px]">cloudy</Say>
+    <div className="relative h-full cursor-pointer text-white" onClick={() => setI((n) => (n + 1) % FORECAST.length)}>
+      <SkyScene scene={w.scene} sky={sky} />
+      <div className="relative flex h-full flex-col justify-between p-[21px]">
+        <div className="flex items-center gap-2 text-[19px] font-medium tracking-[-0.015em]" style={{ textShadow: "0 1px 5px rgb(8 20 50 / 0.28)" }}>
+          <SkyGlyph icon={w.icon} night={night} size={25} />
+          {night && w.icon === "sun" ? "Clear" : w.label}
+        </div>
+        <div className="flex items-end justify-between" style={{ textShadow: "0 1px 8px rgb(8 20 50 / 0.3)" }}>
+          <span className="sky-numeral flex items-start text-[90px]">
+            {w.temp}
+            <i className="sky-degree" />
+          </span>
+          <span className="sky-side text-right text-[19px]">
+            <span className="block"><span className="opacity-65">H:</span>{w.hi}°</span>
+            <span className="block"><span className="opacity-65">L:</span>{w.lo}°</span>
+          </span>
+        </div>
       </div>
-    </Pad>
+    </div>
   );
 }
 
