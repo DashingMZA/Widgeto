@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 /** The release this page was written for, shown until GitHub answers (or if it never does). */
-export const VERSION = "0.8.0";
+export const VERSION = "0.9.0";
 
 export interface Stats {
   stars: number;
