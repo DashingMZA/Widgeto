@@ -43,6 +43,25 @@
     line-height: 1.06;
   }
 
+  /* the Weather widget's sky design: a light serif with a ring for the degree */
+  .sky-numeral,
+  .sky-side { font-family: "Vazirmatn Persian", "Sky Serif", Georgia, serif; }
+  .sky-numeral {
+    font-weight: 400;
+    font-variant-numeric: lining-nums;
+    letter-spacing: -0.02em;
+    line-height: 0.74;
+  }
+  .sky-side { line-height: 1.22; margin-bottom: -0.28em; font-variant-numeric: lining-nums tabular-nums; }
+  .sky-degree {
+    width: 0.215em;
+    height: 0.215em;
+    margin: -0.07em 0 0 0.07em;
+    border: 0.042em solid currentColor;
+    border-radius: 50%;
+    box-shadow: 0 1px 6px rgb(8 20 50 / 0.2);
+  }
+
   .numeral {
     font-variant-numeric: tabular-nums;
     font-weight: 640;

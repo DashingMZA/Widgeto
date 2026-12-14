@@ -1,5 +1,6 @@
 import { useApp } from "@/app/manager/store";
 import { lookOf, tileAccent } from "@/shared/widgets/kinds";
+import { paintsGround } from "@/shared/widgets/config";
 import { Choices } from "@/app/manager/ui";
 import { AccentSwatches } from "@/app/manager/ui/AccentSwatches";
 import { ColourButton } from "@/app/manager/ui/ColourButton";
@@ -36,6 +37,7 @@ export function AppearanceSection({ kind }: { kind: WidgetKind }) {
 
   return (
     <>
+      {!paintsGround(kind, config) && (
       <Field label={t("Ground")} stack>
         <div className="max-w-52">
           <Choices<"dark" | "light">
@@ -63,6 +65,7 @@ export function AppearanceSection({ kind }: { kind: WidgetKind }) {
           />
         </div>
       </Field>
+      )}
 
       <Field label={t("Colour")} hint={t("Tints meters, highlights and progress.")} stack>
         <div className="flex items-center gap-2">

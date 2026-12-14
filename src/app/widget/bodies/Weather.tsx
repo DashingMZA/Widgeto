@@ -12,6 +12,8 @@ import type { SizeKey } from "@/shared/types/widget";
 import type { WidgetBodyProps } from "./props";
 import { conditionShort } from "@/shared/i18n/weather";
 import { digits, useT } from "../i18n";
+import { WeatherSky } from "./WeatherSky";
+import { SkyScene } from "@/shared/weather/SkyScene";
 
 const ICONS = {
   sun: Sun,
@@ -33,7 +35,8 @@ export default function WeatherWidget({ size }: WidgetBodyProps) {
 
   const tr = useT();
   const t = (c: number) => digits(unit === "C" ? c : Math.round((c * 9) / 5 + 32));
-  const night = isNight(skyAt(wx, now.getTime()));
+  const sky = skyAt(wx, now.getTime());
+  const night = isNight(sky);
   const key = wx.icon as keyof typeof ICONS;
   const Icon = (night && NIGHT_ICONS[key]) || ICONS[key] || CloudSun;
   const today = wx.forecast[0];
@@ -42,11 +45,29 @@ export default function WeatherWidget({ size }: WidgetBodyProps) {
   const small = bySize(size, 14, 17, 21);
 
   // never the sample city dressed up as yours
-  if (problem) return <Notice size={size} problem={problem} retrying={retrying} onRetry={() => void refetch()} />;
-  if (loading) return <Loading size={size} />;
+  if (problem || loading) {
+    const shown = problem ? (
+      <Notice size={size} problem={problem} retrying={retrying} onRetry={() => void refetch()} />
+    ) : (
+      <Loading size={size} />
+    );
+    if (cfg.style !== "sky") return shown;
+    return (
+      <div className="relative h-full w-full">
+        <SkyScene scene="overcast" sky="night" opacity="var(--widget-alpha)" />
+        <div className="relative h-full">{shown}</div>
+      </div>
+    );
+  }
 
   const ago = behind == null ? null : since(behind, now.getTime());
   const age = ago && (ago.unit === "min" ? tr("{n} min ago", { n: ago.n }) : tr("{n} h ago", { n: ago.n }));
+
+  const stale = age && (online ? tr("Updated {ago}", { ago: age }) : tr("Offline · {ago}", { ago: age }));
+
+  if (cfg.style === "sky") {
+    return <WeatherSky wx={wx} sky={sky} size={size} temp={t} note={live ? stale : tr("sample data")} />;
+  }
 
   return (
     <Pad size={size} className="justify-center gap-1">
@@ -84,10 +105,10 @@ export default function WeatherWidget({ size }: WidgetBodyProps) {
 
       {!live ? (
         <div className="dimmer mt-1 text-[9.5px] font-semibold">{tr("sample data")}</div>
-      ) : age ? (
+      ) : stale ? (
         <div className="dimmer mt-1 flex items-center gap-1 text-[9.5px] font-semibold">
           {!online && <WifiOff size={10} className="shrink-0" />}
-          {online ? tr("Updated {ago}", { ago: age }) : tr("Offline · {ago}", { ago: age })}
+          {stale}
         </div>
       ) : null}
     </Pad>

@@ -29,6 +29,12 @@ const SHORT: Record<string, string> = {
 export const conditionLabel = (c: string) =>
   getLang() === "fa" ? (FA[c.toLowerCase()] ?? c) : c.charAt(0).toUpperCase() + c.slice(1);
 
+/** As a title over the sky: a clear day is simply sunny. */
+export const skyLabel = (c: string, night: boolean) => {
+  if (!night && c.toLowerCase() === "clear") return getLang() === "fa" ? "آفتابی" : "Sunny";
+  return conditionLabel(c);
+};
+
 /** The short form a tile has room for: one word in English, the whole label in Persian. */
 export const conditionShort = (c: string) =>
   getLang() === "fa" ? (FA[c.toLowerCase()] ?? c) : (SHORT[c.toLowerCase()] ?? c.split(" ")[0]);

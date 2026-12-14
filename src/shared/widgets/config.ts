@@ -25,6 +25,8 @@ export const DEFAULT_CONFIG = {
     lat: null as number | null,
     lon: null as number | null,
     refreshSec: 600,
+    /** "words" says it in a sentence on the tile's ground; "sky" paints the sky there */
+    style: "words" as "words" | "sky",
   },
   system: { refreshSec: 2 },
   calendar: { sources: [] as string[], days: 14 },
@@ -74,6 +76,10 @@ export function configOf<K extends WidgetKind>(
 ): ConfigOf<K> {
   return { ...DEFAULT_CONFIG[kind], ...(stored ?? {}) } as ConfigOf<K>;
 }
+
+/** A tile that paints its own ground, so dark or light has nothing to change. */
+export const paintsGround = (kind: WidgetKind, stored: Record<string, unknown> | undefined) =>
+  kind === "weather" && configOf("weather", stored).style === "sky";
 
 /** Which kinds expose a settings panel at all. */
 export const HAS_CONFIG = new Set<WidgetKind>([

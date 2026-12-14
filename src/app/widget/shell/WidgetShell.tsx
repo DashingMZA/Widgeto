@@ -4,6 +4,7 @@ import type { DockZone } from "@/shared/types/geometry";
 import type { WidgetInstance } from "@/shared/types/widget";
 import type { ActionPayload, WidgetSettings } from "@/shared/desktop/protocol";
 import { lookOf, tileAccent } from "@/shared/widgets/kinds";
+import { paintsGround } from "@/shared/widgets/config";
 import { cx } from "@/shared/lib/cx";
 import { widgetBody } from "../bodies";
 import { PrefsContext } from "../prefs";
@@ -39,7 +40,8 @@ export function WidgetShell({
   const look = lookOf(widget.kind);
   const Body = widgetBody(widget.kind);
   const accent = tileAccent(widget.kind, widget.accent, settings.accent);
-  const theme = widget.theme ?? look.theme;
+  // what is painted there is always made for white type
+  const theme = paintsGround(widget.kind, widget.config) ? "dark" : (widget.theme ?? look.theme);
   const locked = widget.locked || settings.lockAll;
   const hover = useHoverIntent();
   const { reset } = hover;

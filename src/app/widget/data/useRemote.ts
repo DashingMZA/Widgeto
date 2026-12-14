@@ -19,7 +19,7 @@ export const SAMPLE_WEATHER: Weather = {
   windKph: 11,
   condition: "partly cloudy",
   icon: "part",
-  forecast: [],
+  forecast: [{ day: "Today", icon: "part", hiC: 24, loC: 15 }],
 };
 
 /** A gentle made-up week, so the sample tile shows its chart too. */

@@ -1,8 +1,11 @@
 import { memo, type ReactNode } from "react";
 import type { WidgetKind } from "@/shared/types/widget";
-import { configOf } from "@/shared/widgets/config";
+import { configOf, paintsGround } from "@/shared/widgets/config";
 import { upcoming, waited } from "@/shared/countdown/next";
 import { PetArt } from "@/shared/pet/PetArt";
+import { SkyScene } from "@/shared/weather/SkyScene";
+import { SkyGlyph } from "@/shared/weather/SkyGlyph";
+import { skyLabel } from "@/shared/i18n/weather";
 import { lookOf } from "@/shared/widgets/kinds";
 import { digits } from "@/shared/i18n/format";
 import { cn } from "@/app/manager/ui";
@@ -45,11 +48,13 @@ export const WidgetTile = memo(function WidgetTile({
 }) {
   useLang();
   const look = lookOf(kind);
-  const ground = theme ?? look.theme;
+  // a tile that paints its own sky is always made for white type
+  const painted = paintsGround(kind, config);
+  const ground = painted ? "dark" : (theme ?? look.theme);
   const circle = look.shape === "circle";
   return (
     <span
-      className={cn("block shrink-0 overflow-hidden", ground === "dark" ? "text-white" : "text-[#0a0a0b]", className)}
+      className={cn("relative isolate block shrink-0 overflow-hidden", ground === "dark" ? "text-white" : "text-[#0a0a0b]", className)}
       style={{
         width: size,
         height: size,
@@ -61,7 +66,8 @@ export const WidgetTile = memo(function WidgetTile({
       }}
       aria-hidden
     >
-      <svg viewBox="0 0 100 100" width={size} height={size} direction="ltr" className="block" fill="currentColor">
+      {painted && <SkyScene scene="clear" sky="day" opacity={alpha} />}
+      <svg viewBox="0 0 100 100" width={size} height={size} direction="ltr" className="relative block" fill="currentColor">
         {FACE[kind]({ config, clock24h, unit, ground })}
       </svg>
     </span>
@@ -166,7 +172,18 @@ const FACE: Record<WidgetKind, (p: FaceProps) => ReactNode> = {
     );
   },
 
-  weather: ({ unit }) => (
+  weather: ({ unit, config }) => configOf("weather", config).style === "sky" ? (
+    <>
+      <g transform="translate(10 9)"><SkyGlyph icon="sun" night={false} size={12} /></g>
+      <text x="25" y="18.4" fontSize="9" fontWeight="500">{skyLabel("clear", false)}</text>
+      <g className="sky-numeral">
+        <text x="10" y="87.5" fontSize="39" letterSpacing="-0.02em">{digits(unit === "C" ? 22 : 72)}</text>
+        <text x="90" y="77" fontSize="8.8" textAnchor="end" opacity="0.85">{digits(unit === "C" ? 27 : 81)}°</text>
+        <text x="90" y="87.5" fontSize="8.8" textAnchor="end" opacity="0.85">{digits(unit === "C" ? 19 : 66)}°</text>
+      </g>
+      <circle cx="55.6" cy="63.4" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    </>
+  ) : (
     <>
       <circle cx="72" cy="27" r="10" fill={ACCENT} />
       <Text x={14} y={66} size={34}>{digits(unit === "C" ? 22 : 72)}°</Text>

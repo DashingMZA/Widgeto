@@ -19,3 +19,15 @@
   src: url("@fontsource-variable/vazirmatn/files/vazirmatn-arabic-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
 }
+
+/*
+ * Source Serif 4 is for the large numerals of the Weather widget's sky design
+ * and nothing else; it too is fetched only once one of them is on screen.
+ */
+@font-face {
+  font-family: "Sky Serif";
+  font-style: normal;
+  font-display: block;
+  font-weight: 400;
+  src: url("@fontsource/source-serif-4/files/source-serif-4-latin-400-normal.woff2") format("woff2");
+}
