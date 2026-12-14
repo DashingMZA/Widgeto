@@ -13,3 +13,5 @@ src-tauri/updater.key.pub
 parked
 # the promo video's own project, kept out of the repo
 video
+# banners for social posts, kept out of the repo
+docs/social
